@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>WhatsApp</title>
+  <meta name="theme-color" content="#008069" />
+  <!-- Firebase Compat SDKs -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --header-bg: #008069;
+      --header-text: #ffffff;
+      --tab-active: #ffffff;
+      --bg-main: #ffffff;
+      --bg-chat: #efeae2;
+      --bg-panel: #f0f2f5;
+      --text-primary: #111b21;
+      --text-secondary: #667781;
+      --bubble-out: #d9fdd3;
+      --bubble-in: #ffffff;
+      --border-color: #e9edef;
+      --accent: #00a884;
+      --tick-blue: #53bdeb;
+    }
+
+    body.dark {
+      --header-bg: #202c33;
+      --header-text: #e9edef;
+      --tab-active: #00a884;
+      --bg-main: #111b21;
+      --bg-chat: #0b141a;
+      --bg-panel: #202c33;
+      --text-primary: #e9edef;
+      --text-secondary: #8696a0;
+      --bubble-out: #005c4b;
+      --bubble-in: #202c33;
+      --border-color: #222d34;
+      --accent: #00a884;
+      --tick-blue: #53bdeb;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg-main);
+      color: var(--text-primary);
+      height: 100dvh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* LOGIN SCREEN */
+    #loginScreen {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-main);
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+    }
+
+    .wa-logo {
+      width: 76px;
+      height: 76px;
+      background: #25d366;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-size: 40px;
+      margin-bottom: 18px;
+      box-shadow: 0 6px 20px rgba(37, 211, 102, 0.35);
+    }
+
+    #loginScreen h2 {
+      color: #008069;
+      margin-bottom: 8px;
+      font-size: 22px;
+    }
+
+    #loginScreen p {
+      color: var(--text-secondary);
+      font-size: 14px;
+      margin-bottom: 20px;
+      max-width: 320px;
+    }
+
+    .avatar-picker {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      margin-bottom: 18px;
+    }
+
+    .avatar-picker img {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 3px solid #00a884;
+    }
+
+    .avatar-picker label {
+      position: absolute;
+      bottom: 0;
+      right: 0;
+      background: #00a884;
+      color: white;
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    .input-box {
+      width: 100%;
+      max-width: 320px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      border: none;
+      border-bottom: 2px solid #00a884;
+      background: var(--bg-panel);
+      color: var(--text-primary);
+      border-radius: 8px 8px 0 0;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .btn-primary {
+      width: 100%;
+      max-width: 320px;
+      padding: 13px;
+      background: #00a884;
+      color: white;
+      border: none;
+      border-radius: 24px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+
+    /* MAIN APP HEADER */
+    .app-header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 14px 16px 0 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      z-index: 10;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .top-bar h1 {
+      font-size: 21px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+
+    .header-icons {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      color: inherit;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 4px;
+    }
+
+    .search-bar-wrap {
+      display: none;
+      margin-bottom: 10px;
+    }
+
+    .search-bar-wrap.active {
+      display: block;
+    }
+
+    .search-bar-wrap input {
+      width: 100%;
+      padding: 8px 14px;
+      border-radius: 20px;
+      border: none;
+      outline: none;
+      background: rgba(255,255,255,0.18);
+      color: white;
+      font-size: 14px;
+    }
+
+    .search-bar-wrap input::placeholder {
+      color: rgba(255,255,255,0.8);
+    }
+
+    /* TABS */
+    .tabs {
+      display: flex;
+      justify-content: space-around;
+    }
+
+    .tab {
+      flex: 1;
+      text-align: center;
+      padding: 10px 0;
+      font-size: 14px;
+      font-weight: 600;
+      text-transform: uppercase;
+      opacity: 0.75;
+      border-bottom: 3px solid transparent;
+      cursor: pointer;
+    }
+
+    .tab.active {
+      opacity: 1;
+      color: var(--tab-active);
+      border-bottom-color: var(--tab-active);
+    }
+
+    /* CONTENT VIEWS */
+    .tab-content {
+      flex: 1;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* CHAT LIST */
+    .chat-item {
+      display: flex;
+      align-items: center;
+      padding: 12px 16px;
+      gap: 14px;
+      cursor: pointer;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .chat-item:active {
+      background: var(--bg-panel);
+    }
+
+    .avatar {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #cfd8dc;
+    }
+
+    .chat-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .chat-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+
+    .chat-name {
+      font-size: 16px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chat-time {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .chat-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chat-preview {
+      font-size: 14px;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      background: #25d366;
+      color: #111b21;
+      font-size: 11px;
+      font-weight: 700;
+      min-width: 20px;
+      height: 20px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+    }
+
+    /* FLOATING ACTION BUTTON */
+    .fab {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: #00a884;
+      color: white;
+      border: none;
+      font-size: 24px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+    }
+
+    /* CHAT ROOM OVERLAY */
+    #chatRoom {
+      position: fixed;
+      inset: 0;
+      background: var(--bg-chat);
+      z-index: 100;
+      display: none;
+      flex-direction: column;
+    }
+
+    #chatRoom.open {
+      display: flex;
+    }
+
+    .room-header {
+      background: var(--header-bg);
+      color: var(--header-text);
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .room-header img {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+    }
+
+    .room-user-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .room-user-info h3 {
+      font-size: 16px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .room-user-info span {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+    .messages-area {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      background-image: radial-gradient(rgba(0,0,0,0.06) 1px, transparent 1px);
+      background-size: 18px 18px;
+    }
+
+    .msg {
+      max-width: 78%;
+      padding: 7px 10px;
+      border-radius: 10px;
+      font-size: 15px;
+      line-height: 1.35;
+      position: relative;
+      word-wrap: break-word;
+      box-shadow: 0 1px 1px rgba(0,0,0,0.1);
+    }
+
+    .msg.out {
+      align-self: flex-end;
+      background: var(--bubble-out);
+      border-top-right-radius: 2px;
+    }
+
+    .msg.in {
+      align-self: flex-start;
+      background: var(--bubble-in);
+      border-top-left-radius: 2px;
+    }
+
+    .msg-sender {
+      font-size: 12px;
+      font-weight: 700;
+      color: #00a884;
+      margin-bottom: 2px;
+    }
+
+    .msg-reply-box {
+      background: rgba(0,0,0,0.06);
+      border-left: 3px solid #00a884;
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 12px;
+      margin-bottom: 4px;
+      color: var(--text-secondary);
+    }
+
+    .msg img.chat-photo {
+      max-width: 100%;
+      border-radius: 8px;
+      margin-top: 4px;
+      display: block;
+    }
+
+    .msg audio {
+      max-width: 220px;
+      height: 36px;
+      margin-top: 4px;
+    }
+
+    .msg-meta {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-top: 3px;
+    }
+
+    .ticks {
+      font-weight: bold;
+      color: var(--tick-blue);
+    }
+
+    /* REPLY BAR & EMOJI BAR */
+    .reply-preview {
+      display: none;
+      background: var(--bg-panel);
+      padding: 8px 14px;
+      border-left: 4px solid #00a884;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+    }
+
+    .reply-preview.active {
+      display: flex;
+    }
+
+    .emoji-bar {
+      display: none;
+      background: var(--bg-panel);
+      padding: 8px;
+      gap: 10px;
+      overflow-x: auto;
+      font-size: 22px;
+      border-top: 1px solid var(--border-color);
+    }
+
+    .emoji-bar.active {
+      display: flex;
+    }
+
+    .emoji-bar span {
+      cursor: pointer;
+    }
+
+    /* INPUT FOOTER */
+    .room-footer {
+      padding: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+    }
+
+    .input-pill {
+      flex: 1;
+      background: var(--bg-panel);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      padding: 4px 12px;
+      gap: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.12);
+    }
+
+    .input-pill input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 15px;
+      padding: 8px 2px;
+      outline: none;
+    }
+
+    .send-btn {
+      width: 46px;
+      height: 46px;
+      border-radius: 50%;
+      background: #00a884;
+      color: white;
+      border: none;
+      font-size: 19px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .send-btn.recording {
+      background: #e53935;
+      animation: pulse 1s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.1); }
+      100% { transform: scale(1); }
+    }
+
+    /* STATUS TAB */
+    .status-ring {
+      border: 2.5px solid #25d366;
+      padding: 2px;
+    }
+
+    #statusViewer {
+      position: fixed;
+      inset: 0;
+      background: #000;
+      color: white;
+      z-index: 300;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px;
+    }
+
+    #statusViewer.open {
+      display: flex;
+    }
+
+    .progress-track {
+      height: 3px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 2px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: white;
+      width: 0%;
+      transition: width 4s linear;
+    }
+
+    /* CALL OVERLAY */
+    #callOverlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(180deg, #075e54, #111b21);
+      color: white;
+      z-index: 400;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 60px 24px;
+      text-align: center;
+    }
+
+    #callOverlay.open {
+      display: flex;
+    }
+
+    .end-call-btn {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: #e53935;
+      color: white;
+      border: none;
+      font-size: 26px;
+      cursor: pointer;
+    }
+
+    /* MODAL */
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 250;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-main);
+      color: var(--text-primary);
+      width: 100%;
+      max-width: 340px;
+      border-radius: 14px;
+      padding: 20px;
+    }
+
+    .modal-card h3 {
+      margin-bottom: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN / PROFILE SETUP -->
+  <div id="loginScreen">
+    <div class="wa-logo">💬</div>
+    <h2>Welcome to WhatsApp</h2>
+    <p>Apna naam aur number daalein aur doston ke saath turant real-time chat shuru karein.</p>
+
+    <div class="avatar-picker">
+      <img id="setupAvatarPreview" src="https://api.dicebear.com/7.x/avataaars/svg?seed=Yogesh" alt="DP" />
+      <label for="setupPhotoInput">📷</label>
+      <input type="file" id="setupPhotoInput" accept="image/*" hidden />
+    </div>
+
+    <input type="text" id="setupName" class="input-box" placeholder="Aapka Naam (e.g. Yogesh)" />
+    <input type="tel" id="setupPhone" class="input-box" placeholder="Phone Number / Username ID" />
+    <input type="text" id="setupAbout" class="input-box" value="Hey there! I am using WhatsApp." placeholder="About / Bio" />
+    <button class="btn-primary" onclick="completeLogin()">AGREE AND CONTINUE</button>
+  </div>
+
+  <!-- MAIN HEADER -->
+  <header class="app-header">
+    <div class="top-bar">
+      <h1>WhatsApp</h1>
+      <div class="header-icons">
+        <button class="icon-btn" onclick="toggleSearch()" title="Search">🔍</button>
+        <button class="icon-btn" onclick="toggleTheme()" title="Dark/Light Mode">🌓</button>
+        <button class="icon-btn" onclick="openProfileModal()" title="Profile">⚙️</button>
+      </div>
+    </div>
+    <div class="search-bar-wrap" id="searchBarWrap">
+      <input type="text" id="searchInput" placeholder="Search chats..." oninput="renderChatList()" />
+    </div>
+    <div class="tabs">
+      <div class="tab active" data-tab="chatsTab" onclick="switchTab(this)">Chats</div>
+      <div class="tab" data-tab="statusTab" onclick="switchTab(this)">Status</div>
+      <div class="tab" data-tab="callsTab" onclick="switchTab(this)">Calls</div>
+    </div>
+  </header>
+
+  <!-- CHATS TAB -->
+  <main id="chatsTab" class="tab-content active">
+    <div id="chatListContainer"></div>
+    <button class="fab" onclick="openNewGroupModal()" title="New Group / Chat">💬</button>
+  </main>
+
+  <!-- STATUS TAB -->
+  <section id="statusTab" class="tab-content">
+    <div class="chat-item" onclick="openStatusModal()">
+      <img id="myStatusAvatar" class="avatar" src="" alt="Me" />
+      <div class="chat-info">
+        <div class="chat-name">My Status</div>
+        <div class="chat-preview">Tap to add status update</div>
+      </div>
+      <span style="font-size:22px; color:#00a884;">➕</span>
+    </div>
+    <div style="padding:10px 16px; font-size:13px; font-weight:600; color:var(--text-secondary);">Recent updates</div>
+    <div id="statusListContainer"></div>
+  </section>
+
+  <!-- CALLS TAB -->
+  <section id="callsTab" class="tab-content">
+    <div id="callListContainer">
+      <div style="padding:30px; text-align:center; color:var(--text-secondary);">
+        Kisi bhi chat mein upar 📞 ya 📹 dabakar call karein.
+      </div>
+    </div>
+  </section>
+
+  <!-- ACTIVE CHAT ROOM -->
+  <div id="chatRoom">
+    <div class="room-header">
+      <button class="icon-btn" onclick="closeChatRoom()">⬅️</button>
+      <img id="roomAvatar" src="" alt="User" />
+      <div class="room-user-info">
+        <h3 id="roomTitle">User</h3>
+        <span id="roomSubtitle">online</span>
+      </div>
+      <button class="icon-btn" onclick="startCall('Video')">📹</button>
+      <button class="icon-btn" onclick="startCall('Voice')">📞</button>
+    </div>
+
+    <div class="messages-area" id="messagesArea"></div>
+
+    <div class="reply-preview" id="replyPreview">
+      <div>
+        <strong style="color:#00a884;">Replying to:</strong>
+        <div id="replyText"></div>
+      </div>
+      <button class="icon-btn" onclick="cancelReply()">✖️</button>
+    </div>
+
+    <div class="emoji-bar" id="emojiBar">
+      <span onclick="addEmoji('😀')">😀</span>
+      <span onclick="addEmoji('😂')">😂</span>
+      <span onclick="addEmoji('❤️')">❤️</span>
+      <span onclick="addEmoji('🔥')">🔥</span>
+      <span onclick="addEmoji('👍')">👍</span>
+      <span onclick="addEmoji('🙏')">🙏</span>
+      <span onclick="addEmoji('😎')">😎</span>
+      <span onclick="addEmoji('🎉')">🎉</span>
+      <span onclick="addEmoji('😢')">😢</span>
+      <span onclick="addEmoji('💯')">💯</span>
+    </div>
+
+    <div class="room-footer">
+      <div class="input-pill">
+        <button class="icon-btn" onclick="toggleEmojiBar()">😊</button>
+        <input type="text" id="msgInput" placeholder="Message" oninput="handleInputTyping()" onkeypress="if(event.key==='Enter') sendTextMessage()" />
+        <label for="chatPhotoInput" class="icon-btn" style="cursor:pointer;">📷</label>
+        <input type="file" id="chatPhotoInput" accept="image/*" hidden onchange="sendPhotoMessage(event)" />
+      </div>
+      <button class="send-btn" id="mainActionBtn" onclick="handleMainAction()">🎤</button>
+    </div>
+  </div>
+
+  <!-- STATUS VIEWER -->
+  <div id="statusViewer" onclick="closeStatusViewer()">
+    <div>
+      <div class="progress-track"><div class="progress-fill" id="statusProgress"></div></div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <img id="viewerAvatar" class="avatar" style="width:40px;height:40px;" src="" />
+        <div>
+          <div id="viewerName" style="font-weight:600;"></div>
+          <div id="viewerTime" style="font-size:12px; opacity:0.8;"></div>
+        </div>
+      </div>
+    </div>
+    <div id="viewerContent" style="text-align:center; font-size:24px; font-weight:600; padding:20px;"></div>
+    <div style="text-align:center; font-size:13px; opacity:0.7;">Tap anywhere to close</div>
+  </div>
+
+  <!-- CALL OVERLAY -->
+  <div id="callOverlay">
+    <div>
+      <p id="callTypeLabel" style="opacity:0.8; margin-bottom:16px;">WhatsApp Voice Call</p>
+      <img id="callAvatar" class="avatar" style="width:100px;height:100px;margin:0 auto 14px;" src="" />
+      <h2 id="callName">User</h2>
+      <p id="callStatusText" style="margin-top:8px; color:#25d366;">Ringing...</p>
+    </div>
+    <button class="end-call-btn" onclick="endCall()">📵</button>
+  </div>
+
+  <!-- ADD STATUS MODAL -->
+  <div class="modal" id="statusModal">
+    <div class="modal-card">
+      <h3>Post Status (24h)</h3>
+      <input type="text" id="statusTextInput" class="input-box" placeholder="Type a status..." />
+      <label class="btn-primary" style="display:block; text-align:center; margin-bottom:10px;">
+        📷 Upload Photo Status
+        <input type="file" id="statusPhotoInput" accept="image/*" hidden onchange="postPhotoStatus(event)" />
+      </label>
+      <b
