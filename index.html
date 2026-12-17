@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Mera Chat</title>
-  <link rel="manifest" href="mera-manifest.json">
+<link rel="manifest" href="mera-manifest.json">
 <meta name="theme-color" content="#008069">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -15,7 +15,7 @@
   header { background: #008069; color: white; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
   .homehead { padding: 14px 16px; }
   .homehead b { flex: 1; font-size: 22px; }
-  .homehead span { font-size: 20px; margin-left: 10px; }
+  .homehead span { font-size: 20px; margin-left: 6px; padding: 4px 6px; }
   .search { margin: 10px 16px; background: #f0f2f5; border-radius: 22px; padding: 10px 16px; color: #667781; font-size: 15px; }
   #chatlist { flex: 1; overflow-y: auto; }
   .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
@@ -48,9 +48,15 @@
   .inputwrap input { flex: 1; border: none; outline: none; font-size: 16px; padding: 8px 0; background: transparent; }
   .inputwrap span { font-size: 22px; }
   #sendBtn { width: 46px; height: 46px; border: none; border-radius: 50%; background: #008069; color: white; font-size: 20px; }
-  #login { position: fixed; inset: 0; background: #008069; color: white; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
-  #login input { width: 70%; padding: 12px; border: none; border-radius: 20px; font-size: 16px; }
-  #login button { height: 44px; border: none; border-radius: 22px; padding: 0 24px; background: white; color: #008069; font-size: 16px; }
+  #boot { position: fixed; inset: 0; z-index: 30; background: #008069; color: white; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; }
+  #auth { position: fixed; inset: 0; z-index: 20; background: #008069; display: none; align-items: center; justify-content: center; overflow-y: auto; }
+  .authbox { background: white; color: #111b21; border-radius: 16px; padding: 24px; width: 88%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
+  .authbox h2 { color: #008069; text-align: center; }
+  .authbox input { border: 1px solid #d1d7db; border-radius: 10px; padding: 12px; font-size: 16px; }
+  .authbox button { background: #008069; color: white; border: none; border-radius: 10px; padding: 13px; font-size: 16px; }
+  .authbox button:disabled { opacity: 0.6; }
+  #toggleMode { text-align: center; color: #008069; font-size: 14px; padding: 6px; }
+  #authError { color: #d93025; font-size: 14px; text-align: center; min-height: 18px; }
 </style>
 </head>
 <body>
@@ -59,7 +65,7 @@
     <header class="homehead">
       <b>Mera Chat</b>
       <span>📷</span>
-      <span>⋮</span>
+      <span id="menuBtn">⋮</span>
     </header>
     <div class="search">🔍 Search</div>
     <div id="chatlist">
@@ -97,15 +103,24 @@
     </footer>
   </div>
 
-  <div id="login">
-    <h2>Aapka naam likho</h2>
-    <input id="nameBox" placeholder="Naam">
-    <button id="nameBtn">Shuru karo</button>
+  <div id="boot">Mera Chat</div>
+
+  <div id="auth">
+    <div class="authbox">
+      <h2 id="authTitle">Login</h2>
+      <input id="nameInput" placeholder="Aapka naam" style="display:none">
+      <input id="emailInput" type="email" placeholder="Email" autocomplete="email">
+      <input id="passInput" type="password" placeholder="Password (kam se kam 6 akshar)" autocomplete="current-password">
+      <div id="authError"></div>
+      <button id="authBtn">Login</button>
+      <div id="toggleMode">Naya account banao</div>
+    </div>
   </div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
   import { getFirestore, collection, addDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyAAi-ZuJKWTvJU1FK9Ucr5V-JKoeaEtIlY",
@@ -118,18 +133,28 @@
 
   const app = initializeApp(firebaseConfig);
   const db = getFirestore(app);
+  const auth = getAuth(app);
 
   const home = document.getElementById("home");
   const chat = document.getElementById("chat");
   const list = document.getElementById("messages");
   const box = document.getElementById("box");
   const sendBtn = document.getElementById("sendBtn");
-  const login = document.getElementById("login");
+  const boot = document.getElementById("boot");
+  const authBox = document.getElementById("auth");
+  const authTitle = document.getElementById("authTitle");
+  const nameInput = document.getElementById("nameInput");
+  const emailInput = document.getElementById("emailInput");
+  const passInput = document.getElementById("passInput");
+  const authError = document.getElementById("authError");
+  const authBtn = document.getElementById("authBtn");
+  const toggleMode = document.getElementById("toggleMode");
 
-  let myName = localStorage.getItem("myName");
-  if (!myName) login.style.display = "flex";
-
+  let myName = "";
+  let myUid = "";
   let allMessages = [];
+  let unsubscribe = null;
+  let signupMode = false;
 
   function formatTime(t) {
     const d = t ? t.toDate() : new Date();
@@ -145,7 +170,7 @@
   function updateRow() {
     const last = allMessages[allMessages.length - 1];
     if (!last) return;
-    const mine = last.name === myName;
+    const mine = last.uid === myUid;
     document.getElementById("lastMsg").textContent = (mine ? "Aap: " : last.name + ": ") + last.text;
     document.getElementById("lastTime").textContent = listTime(last.time);
   }
@@ -153,7 +178,7 @@
   function render() {
     list.innerHTML = "";
     allMessages.forEach(function (m) {
-      const mine = m.name === myName;
+      const mine = m.uid === myUid;
       const div = document.createElement("div");
       div.className = "msg " + (mine ? "me" : "other");
       if (!mine) {
@@ -175,6 +200,66 @@
     updateRow();
   }
 
+  function setMode(signup) {
+    signupMode = signup;
+    authTitle.textContent = signup ? "Naya account" : "Login";
+    authBtn.textContent = signup ? "Account banao" : "Login";
+    toggleMode.textContent = signup ? "Pehle se account hai? Login karo" : "Naya account banao";
+    nameInput.style.display = signup ? "block" : "none";
+    passInput.autocomplete = signup ? "new-password" : "current-password";
+    authError.textContent = "";
+  }
+
+  function niceError(e) {
+    const c = (e && e.code) || "";
+    if (c === "auth/email-already-in-use") return "Ye email pehle se registered hai. Login karo.";
+    if (c === "auth/invalid-email") return "Email sahi nahi hai.";
+    if (c === "auth/weak-password") return "Password kam se kam 6 akshar ka rakho.";
+    if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") return "Email ya password galat hai.";
+    if (c === "auth/network-request-failed") return "Internet check karo.";
+    if (c === "auth/too-many-requests") return "Bahut koshish ho gayi, thodi der baad try karo.";
+    return "Kuch gadbad hui: " + c;
+  }
+
+  toggleMode.addEventListener("click", function () {
+    setMode(!signupMode);
+  });
+
+  authBtn.addEventListener("click", async function () {
+    const email = emailInput.value.trim();
+    const pass = passInput.value;
+    const name = nameInput.value.trim();
+    authError.textContent = "";
+    if (email === "" || pass === "") {
+      authError.textContent = "Email aur password likho.";
+      return;
+    }
+    if (signupMode && name === "") {
+      authError.textContent = "Apna naam likho.";
+      return;
+    }
+    authBtn.disabled = true;
+    try {
+      if (signupMode) {
+        const cred = await createUserWithEmailAndPassword(auth, email, pass);
+        await updateProfile(cred.user, { displayName: name });
+        myName = name;
+        render();
+      } else {
+        await signInWithEmailAndPassword(auth, email, pass);
+      }
+    } catch (e) {
+      authError.textContent = niceError(e);
+    }
+    authBtn.disabled = false;
+  });
+
+  document.getElementById("menuBtn").addEventListener("click", function () {
+    if (confirm("Logout karna hai?")) {
+      signOut(auth);
+    }
+  });
+
   document.getElementById("groupRow").addEventListener("click", function () {
     home.style.display = "none";
     chat.style.display = "flex";
@@ -186,25 +271,21 @@
     home.style.display = "flex";
   });
 
-  document.getElementById("nameBtn").addEventListener("click", function () {
-    const n = document.getElementById("nameBox").value.trim();
-    if (n === "") return;
-    myName = n;
-    localStorage.setItem("myName", n);
-    login.style.display = "none";
-    render();
-  });
-
   async function send() {
     const text = box.value.trim();
-    if (text === "") return;
+    if (text === "" || myUid === "") return;
     box.value = "";
     sendBtn.textContent = "🎤";
-    await addDoc(collection(db, "messages"), {
-      text: text,
-      name: myName,
-      time: serverTimestamp()
-    });
+    try {
+      await addDoc(collection(db, "messages"), {
+        text: text,
+        name: myName,
+        uid: myUid,
+        time: serverTimestamp()
+      });
+    } catch (e) {
+      alert("Message nahi gaya. Internet check karo.");
+    }
   }
 
   sendBtn.addEventListener("click", send);
@@ -215,12 +296,41 @@
     sendBtn.textContent = box.value.trim() === "" ? "🎤" : "➤";
   });
 
-  const q = query(collection(db, "messages"), orderBy("time"));
-  onSnapshot(q, function (snapshot) {
-    allMessages = snapshot.docs.map(function (d) {
-      return d.data({ serverTimestamps: "estimate" });
-    });
-    render();
+  onAuthStateChanged(auth, function (user) {
+    boot.style.display = "none";
+    if (user) {
+      myUid = user.uid;
+      myName = user.displayName || user.email.split("@")[0];
+      authBox.style.display = "none";
+      if (unsubscribe) unsubscribe();
+      const q = query(collection(db, "messages"), orderBy("time"));
+      unsubscribe = onSnapshot(q, function (snapshot) {
+        allMessages = snapshot.docs.map(function (d) {
+          return d.data({ serverTimestamps: "estimate" });
+        });
+        render();
+      }, function (err) {
+        console.log(err);
+      });
+    } else {
+      myUid = "";
+      myName = "";
+      if (unsubscribe) {
+        unsubscribe();
+        unsubscribe = null;
+      }
+      allMessages = [];
+      list.innerHTML = "";
+      document.getElementById("lastMsg").textContent = "Koi message nahi";
+      document.getElementById("lastTime").textContent = "";
+      chat.style.display = "none";
+      home.style.display = "flex";
+      emailInput.value = "";
+      passInput.value = "";
+      nameInput.value = "";
+      setMode(false);
+      authBox.style.display = "flex";
+    }
   });
 </script>
 </body>
