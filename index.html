@@ -93,8 +93,8 @@
   <div id="chat" class="screen">
     <header>
       <span class="back" id="backBtn">←</span>
-      <div class="avatar">👥</div>
-      <div class="title"><b>Mera Chat</b><small>sab dost</small></div>
+      <div class="avatar" id="chatAvatar">👥</div>
+      <div class="title"><b id="chatTitle">Mera Chat</b><small id="chatSub">sab dost</small></div>
       <span class="dots">⋮</span>
     </header>
     <div id="messages"></div>
@@ -132,7 +132,7 @@
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-  import { getFirestore, collection, addDoc, doc, setDoc, query, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+  import { getFirestore, collection, addDoc, doc, setDoc, writeBatch, query, where, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
   import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
   const firebaseConfig = {
@@ -165,6 +165,10 @@
   const contacts = document.getElementById("contacts");
   const contactList = document.getElementById("contactlist");
   const contactCount = document.getElementById("contactCount");
+  const chatListEl = document.getElementById("chatlist");
+  const chatAvatar = document.getElementById("chatAvatar");
+  const chatTitle = document.getElementById("chatTitle");
+  const chatSub = document.getElementById("chatSub");
 
   let myName = "";
   let myUid = "";
@@ -174,6 +178,12 @@
   let allUsers = [];
   let signupName = "";
   let signupMode = false;
+  let mode = "group";
+  let privId = "";
+  let privMessages = [];
+  let unsubPriv = null;
+  let chatsList = [];
+  let unsubChats = null;
 
   const colors = ["#e57373", "#ba68c8", "#7986cb", "#4fc3f7", "#4db6ac", "#81c784", "#ffb74d", "#a1887f"];
 
@@ -232,7 +242,7 @@
       row.appendChild(av);
       row.appendChild(txt);
       row.addEventListener("click", function () {
-        alert(u.name + " ke saath alag chat agle step mein banegi.");
+        openPrivate(u.uid, u.name || "Dost");
       });
       contactList.appendChild(row);
     });
@@ -257,13 +267,14 @@
     document.getElementById("lastTime").textContent = listTime(last.time);
   }
 
-  function render() {
+  function renderMessages() {
+    const msgs = mode === "group" ? allMessages : privMessages;
     list.innerHTML = "";
-    allMessages.forEach(function (m) {
+    msgs.forEach(function (m) {
       const mine = m.uid === myUid;
       const div = document.createElement("div");
       div.className = "msg " + (mine ? "me" : "other");
-      if (!mine) {
+      if (!mine && mode === "group") {
         const who = document.createElement("div");
         who.className = "name";
         who.textContent = m.name;
@@ -279,7 +290,101 @@
       list.appendChild(div);
     });
     list.scrollTop = list.scrollHeight;
-    updateRow();
+  }
+
+  function nameOf(uid, chatDoc) {
+    const u = allUsers.find(function (x) { return x.uid === uid; });
+    if (u && u.name) return u.name;
+    if (chatDoc && chatDoc.names && chatDoc.names[uid]) return chatDoc.names[uid];
+    return "Dost";
+  }
+
+  function millis(t) {
+    return t ? t.toMillis() : 0;
+  }
+
+  function setHeader(kind, name, uid) {
+    if (kind === "group") {
+      chatAvatar.className = "avatar";
+      chatAvatar.style.background = "";
+      chatAvatar.textContent = "👥";
+      chatTitle.textContent = "Mera Chat";
+      chatSub.textContent = "sab dost";
+    } else {
+      chatAvatar.className = "avatar letter";
+      chatAvatar.style.background = colorFor(uid);
+      chatAvatar.textContent = (name || "?").charAt(0).toUpperCase();
+      chatTitle.textContent = name;
+      chatSub.textContent = "";
+    }
+  }
+
+  function renderChatList() {
+    document.querySelectorAll(".privrow").forEach(function (el) { el.remove(); });
+    chatsList.forEach(function (c) {
+      const otherUid = (c.members || []).find(function (u) { return u !== myUid; });
+      if (!otherUid) return;
+      const name = nameOf(otherUid, c);
+      const row = document.createElement("div");
+      row.className = "row privrow";
+      const av = document.createElement("div");
+      av.className = "avatar letter";
+      av.style.background = colorFor(otherUid);
+      av.textContent = name.charAt(0).toUpperCase();
+      const txt = document.createElement("div");
+      txt.className = "rowtext";
+      const top = document.createElement("div");
+      top.className = "rowtop";
+      const nm = document.createElement("b");
+      nm.textContent = name;
+      const tm = document.createElement("small");
+      tm.textContent = listTime(c.lastTime);
+      top.appendChild(nm);
+      top.appendChild(tm);
+      const prev = document.createElement("div");
+      prev.className = "preview";
+      prev.textContent = (c.lastUid === myUid ? "Aap: " : "") + c.lastText;
+      txt.appendChild(top);
+      txt.appendChild(prev);
+      row.appendChild(av);
+      row.appendChild(txt);
+      row.addEventListener("click", function () { openPrivate(otherUid, name); });
+      chatListEl.appendChild(row);
+    });
+  }
+
+  async function openPrivate(otherUid, otherName) {
+    const id = [myUid, otherUid].sort().join("_");
+    try {
+      const names = {};
+      names[myUid] = myName;
+      names[otherUid] = otherName;
+      await setDoc(doc(db, "chats", id), {
+        members: [myUid, otherUid].sort(),
+        names: names
+      }, { merge: true });
+    } catch (e) {
+      console.log(e);
+      alert("Chat nahi khuli. Internet check karo.");
+      return;
+    }
+    mode = "private";
+    privId = id;
+    privMessages = [];
+    if (unsubPriv) unsubPriv();
+    unsubPriv = onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("time")), function (snapshot) {
+      privMessages = snapshot.docs.map(function (d) {
+        return d.data({ serverTimestamps: "estimate" });
+      });
+      renderMessages();
+    }, function (err) {
+      console.log(err);
+    });
+    setHeader("private", otherName, otherUid);
+    contacts.style.display = "none";
+    home.style.display = "none";
+    chat.style.display = "flex";
+    renderMessages();
   }
 
   function setMode(signup) {
@@ -328,7 +433,7 @@
         await updateProfile(cred.user, { displayName: name });
         myName = name;
         saveProfile(cred.user.uid, name);
-        render();
+        updateRow();
       } else {
         await signInWithEmailAndPassword(auth, email, pass);
       }
@@ -346,14 +451,24 @@
   });
 
   document.getElementById("groupRow").addEventListener("click", function () {
+    mode = "group";
+    if (unsubPriv) {
+      unsubPriv();
+      unsubPriv = null;
+    }
+    setHeader("group");
     home.style.display = "none";
     chat.style.display = "flex";
-    render();
+    renderMessages();
   });
 
   document.getElementById("backBtn").addEventListener("click", function () {
     chat.style.display = "none";
     home.style.display = "flex";
+    if (unsubPriv) {
+      unsubPriv();
+      unsubPriv = null;
+    }
   });
 
   document.getElementById("fab").addEventListener("click", function () {
@@ -373,13 +488,31 @@
     box.value = "";
     sendBtn.textContent = "🎤";
     try {
-      await addDoc(collection(db, "messages"), {
-        text: text,
-        name: myName,
-        uid: myUid,
-        time: serverTimestamp()
-      });
+      if (mode === "group") {
+        await addDoc(collection(db, "messages"), {
+          text: text,
+          name: myName,
+          uid: myUid,
+          time: serverTimestamp()
+        });
+      } else {
+        const batch = writeBatch(db);
+        batch.set(doc(collection(db, "chats", privId, "messages")), {
+          text: text,
+          name: myName,
+          uid: myUid,
+          time: serverTimestamp()
+        });
+        batch.update(doc(db, "chats", privId), {
+          lastText: text.slice(0, 200),
+          lastUid: myUid,
+          lastName: myName,
+          lastTime: serverTimestamp()
+        });
+        await batch.commit();
+      }
     } catch (e) {
+      console.log(e);
       alert("Message nahi gaya. Internet check karo.");
     }
   }
@@ -410,9 +543,26 @@
           return (a.name || "").localeCompare(b.name || "");
         });
         renderContacts();
+        renderChatList();
       }, function (err) {
         console.log(err);
         contactCount.textContent = "list nahi khuli";
+      });
+      if (unsubChats) unsubChats();
+      unsubChats = onSnapshot(query(collection(db, "chats"), where("members", "array-contains", myUid)), function (snapshot) {
+        chatsList = snapshot.docs.map(function (d) {
+          const data = d.data({ serverTimestamps: "estimate" });
+          data.id = d.id;
+          return data;
+        }).filter(function (c) {
+          return c.lastText;
+        });
+        chatsList.sort(function (a, b) {
+          return millis(b.lastTime) - millis(a.lastTime);
+        });
+        renderChatList();
+      }, function (err) {
+        console.log(err);
       });
       if (unsubscribe) unsubscribe();
       const q = query(collection(db, "messages"), orderBy("time"));
@@ -420,7 +570,8 @@
         allMessages = snapshot.docs.map(function (d) {
           return d.data({ serverTimestamps: "estimate" });
         });
-        render();
+        updateRow();
+        if (mode === "group") renderMessages();
       }, function (err) {
         console.log(err);
       });
@@ -436,6 +587,20 @@
         unsubUsers = null;
       }
       allUsers = [];
+      if (unsubChats) {
+        unsubChats();
+        unsubChats = null;
+      }
+      if (unsubPriv) {
+        unsubPriv();
+        unsubPriv = null;
+      }
+      chatsList = [];
+      privMessages = [];
+      privId = "";
+      mode = "group";
+      setHeader("group");
+      renderChatList();
       signupName = "";
       contacts.style.display = "none";
       allMessages = [];
