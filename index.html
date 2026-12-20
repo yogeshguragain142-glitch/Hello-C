@@ -16,7 +16,8 @@
   .homehead { padding: 14px 16px; }
   .homehead b { flex: 1; font-size: 22px; }
   .homehead span { font-size: 20px; margin-left: 6px; padding: 4px 6px; }
-  .search { margin: 10px 16px; background: #f0f2f5; border-radius: 22px; padding: 10px 16px; color: #667781; font-size: 15px; }
+  .search { margin: 10px 16px; background: #f0f2f5; border-radius: 22px; padding: 10px 16px; color: #667781; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+  .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 15px; color: #111b21; }
   #chatlist { flex: 1; overflow-y: auto; }
   .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
   .row:active { background: #f0f2f5; }
@@ -67,6 +68,20 @@
   .badge { background: #1fa855; color: white; font-size: 12px; font-weight: bold; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
   .rowtop small.unread { color: #1fa855; font-weight: bold; }
   .tick.read { color: #53bdeb; }
+  #menuBackdrop { position: fixed; inset: 0; z-index: 14; display: none; }
+  #menu { position: fixed; top: 52px; right: 10px; z-index: 15; background: white; color: #111b21; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.3); display: none; min-width: 170px; overflow: hidden; }
+  #menu div { padding: 14px 20px; font-size: 16px; }
+  #menu div:active { background: #f0f2f5; }
+  #profile { display: none; background: white; }
+  .profbody { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+  .bigav { width: 100px; height: 100px; font-size: 44px; margin: 10px auto 16px; }
+  .profbody label { color: #008069; font-size: 14px; margin-top: 8px; }
+  .profbody input { border: none; border-bottom: 2px solid #d1d7db; padding: 10px 2px; font-size: 17px; outline: none; background: transparent; }
+  .profbody input:focus { border-bottom-color: #008069; }
+  .profemail { color: #667781; font-size: 14px; margin-top: 6px; }
+  #profMsg { min-height: 20px; font-size: 14px; text-align: center; color: #008069; }
+  #profSave { background: #008069; color: white; border: none; border-radius: 10px; padding: 13px; font-size: 16px; }
+  #profSave:disabled { opacity: 0.6; }
 </style>
 </head>
 <body>
@@ -77,7 +92,7 @@
       <span>📷</span>
       <span id="menuBtn">⋮</span>
     </header>
-    <div class="search">🔍 Search</div>
+    <div class="search"><span>🔍</span><input id="searchBox" placeholder="Search"></div>
     <div id="chatlist">
       <div class="row" id="groupRow">
         <div class="avatar">👥</div>
@@ -118,7 +133,31 @@
       <span class="back" id="contactsBack">←</span>
       <div class="title"><b>Naya chat</b><small id="contactCount">dost dhundh rahe hain...</small></div>
     </header>
+    <div class="search"><span>🔍</span><input id="contactSearch" placeholder="Dost ka naam dhundho"></div>
     <div id="contactlist"></div>
+  </div>
+
+  <div id="profile" class="screen">
+    <header>
+      <span class="back" id="profileBack">←</span>
+      <div class="title"><b>Profile</b></div>
+    </header>
+    <div class="profbody">
+      <div class="avatar letter bigav" id="profAvatar">?</div>
+      <label>Naam</label>
+      <input id="profName" maxlength="30" placeholder="Aapka naam">
+      <label>About</label>
+      <input id="profAbout" maxlength="80" placeholder="Hey! Main Mera Chat use kar raha hoon">
+      <div class="profemail" id="profEmail"></div>
+      <div id="profMsg"></div>
+      <button id="profSave">Save karo</button>
+    </div>
+  </div>
+
+  <div id="menuBackdrop"></div>
+  <div id="menu">
+    <div id="menuProfile">👤 Profile</div>
+    <div id="menuLogout">🚪 Logout</div>
   </div>
 
   <div id="boot">Mera Chat</div>
@@ -174,6 +213,17 @@
   const chatAvatar = document.getElementById("chatAvatar");
   const chatTitle = document.getElementById("chatTitle");
   const chatSub = document.getElementById("chatSub");
+  const searchBox = document.getElementById("searchBox");
+  const contactSearch = document.getElementById("contactSearch");
+  const menuEl = document.getElementById("menu");
+  const menuBackdrop = document.getElementById("menuBackdrop");
+  const profile = document.getElementById("profile");
+  const profAvatar = document.getElementById("profAvatar");
+  const profName = document.getElementById("profName");
+  const profAbout = document.getElementById("profAbout");
+  const profEmail = document.getElementById("profEmail");
+  const profMsg = document.getElementById("profMsg");
+  const profSave = document.getElementById("profSave");
 
   let myName = "";
   let myUid = "";
@@ -194,6 +244,8 @@
   let privFirst = true;
   let privCount = 0;
   let deliveredSent = {};
+  let myAbout = "";
+  let searchText = "";
   let beatTimer = null;
   let unsubPresence = null;
   let partnerPresence = null;
@@ -230,11 +282,22 @@
       return;
     }
     contactCount.textContent = allUsers.length + " dost";
+    const q = contactSearch.value.trim().toLowerCase();
+    const shown = allUsers.filter(function (u) {
+      return q === "" || (u.name || "").toLowerCase().indexOf(q) >= 0;
+    });
+    if (shown.length === 0) {
+      const none = document.createElement("div");
+      none.className = "emptynote";
+      none.textContent = "Koi dost nahi mila.";
+      contactList.appendChild(none);
+      return;
+    }
     const label = document.createElement("div");
     label.className = "sectionlabel";
     label.textContent = "Mera Chat par dost";
     contactList.appendChild(label);
-    allUsers.forEach(function (u) {
+    shown.forEach(function (u) {
       const row = document.createElement("div");
       row.className = "row";
       const av = document.createElement("div");
@@ -250,7 +313,7 @@
       top.appendChild(nm);
       const sub = document.createElement("div");
       sub.className = "preview";
-      sub.textContent = "Mera Chat par hai";
+      sub.textContent = u.about || "Mera Chat par hai";
       txt.appendChild(top);
       txt.appendChild(sub);
       row.appendChild(av);
@@ -432,10 +495,16 @@
 
   function renderChatList() {
     document.querySelectorAll(".privrow").forEach(function (el) { el.remove(); });
+    const q = searchText.trim().toLowerCase();
+    const groupShown = q === "" || "mera chat".indexOf(q) >= 0;
+    document.getElementById("groupRow").style.display = groupShown ? "" : "none";
+    let shownCount = groupShown ? 1 : 0;
     chatsList.forEach(function (c) {
       const otherUid = (c.members || []).find(function (u) { return u !== myUid; });
       if (!otherUid) return;
       const name = nameOf(otherUid, c);
+      if (q !== "" && name.toLowerCase().indexOf(q) < 0 && (c.lastText || "").toLowerCase().indexOf(q) < 0) return;
+      shownCount++;
       const row = document.createElement("div");
       row.className = "row privrow";
       const av = document.createElement("div");
@@ -473,6 +542,19 @@
       row.addEventListener("click", function () { openPrivate(otherUid, name); });
       chatListEl.appendChild(row);
     });
+    if (q !== "" && shownCount === 0) {
+      const none = document.createElement("div");
+      none.className = "emptynote privrow";
+      none.textContent = "Koi chat nahi mili. Naya chat ke liye 💬 dabao.";
+      chatListEl.appendChild(none);
+    }
+  }
+
+  function clearSearch() {
+    if (searchText === "" && searchBox.value === "") return;
+    searchText = "";
+    searchBox.value = "";
+    renderChatList();
   }
 
   async function openPrivate(otherUid, otherName) {
@@ -490,6 +572,7 @@
       alert("Chat nahi khuli. Internet check karo.");
       return;
     }
+    clearSearch();
     mode = "private";
     privId = id;
     privOther = otherUid;
@@ -585,7 +668,67 @@
     authBtn.disabled = false;
   });
 
-  document.getElementById("menuBtn").addEventListener("click", async function () {
+  function closeMenu() {
+    menuEl.style.display = "none";
+    menuBackdrop.style.display = "none";
+  }
+
+  document.getElementById("menuBtn").addEventListener("click", function () {
+    menuEl.style.display = "block";
+    menuBackdrop.style.display = "block";
+  });
+
+  menuBackdrop.addEventListener("click", closeMenu);
+
+  function openProfile() {
+    profName.value = myName;
+    profAbout.value = myAbout;
+    profAvatar.textContent = (myName || "?").charAt(0).toUpperCase();
+    profAvatar.style.background = colorFor(myUid);
+    profEmail.textContent = (auth.currentUser && auth.currentUser.email) ? auth.currentUser.email : "";
+    profMsg.textContent = "";
+    home.style.display = "none";
+    profile.style.display = "flex";
+  }
+
+  document.getElementById("menuProfile").addEventListener("click", function () {
+    closeMenu();
+    openProfile();
+  });
+
+  document.getElementById("profileBack").addEventListener("click", function () {
+    profile.style.display = "none";
+    home.style.display = "flex";
+  });
+
+  profSave.addEventListener("click", async function () {
+    const name = profName.value.trim();
+    const about = profAbout.value.trim();
+    if (name === "") {
+      profMsg.style.color = "#d93025";
+      profMsg.textContent = "Naam khaali nahi ho sakta.";
+      return;
+    }
+    profSave.disabled = true;
+    profMsg.textContent = "";
+    try {
+      await updateProfile(auth.currentUser, { displayName: name });
+      await setDoc(doc(db, "users", myUid), { uid: myUid, name: name, about: about }, { merge: true });
+      myName = name;
+      myAbout = about;
+      profAvatar.textContent = name.charAt(0).toUpperCase();
+      profMsg.style.color = "#008069";
+      profMsg.textContent = "Save ho gaya ✓";
+    } catch (e) {
+      console.log(e);
+      profMsg.style.color = "#d93025";
+      profMsg.textContent = "Save nahi hua. Internet check karo.";
+    }
+    profSave.disabled = false;
+  });
+
+  document.getElementById("menuLogout").addEventListener("click", async function () {
+    closeMenu();
     if (confirm("Logout karna hai?")) {
       try {
         await setDoc(doc(db, "presence", myUid), {
@@ -599,7 +742,15 @@
     }
   });
 
+  searchBox.addEventListener("input", function () {
+    searchText = searchBox.value;
+    renderChatList();
+  });
+
+  contactSearch.addEventListener("input", renderContacts);
+
   document.getElementById("groupRow").addEventListener("click", function () {
+    clearSearch();
     mode = "group";
     stopPrivate();
     setHeader("group");
@@ -616,6 +767,7 @@
 
   document.getElementById("fab").addEventListener("click", function () {
     home.style.display = "none";
+    contactSearch.value = "";
     contacts.style.display = "flex";
     renderContacts();
   });
@@ -692,9 +844,12 @@
       startBeat();
       if (unsubUsers) unsubUsers();
       unsubUsers = onSnapshot(collection(db, "users"), function (snapshot) {
-        allUsers = snapshot.docs.map(function (d) {
+        const everyone = snapshot.docs.map(function (d) {
           return d.data();
-        }).filter(function (u) {
+        });
+        const me = everyone.find(function (u) { return u.uid === myUid; });
+        myAbout = (me && me.about) || "";
+        allUsers = everyone.filter(function (u) {
           return u.uid && u.uid !== myUid;
         });
         allUsers.sort(function (a, b) {
@@ -767,6 +922,12 @@
         unsubPriv();
         unsubPriv = null;
       }
+      searchText = "";
+      searchBox.value = "";
+      contactSearch.value = "";
+      myAbout = "";
+      closeMenu();
+      profile.style.display = "none";
       stopBeat();
       stopPrivate();
       chatsList = [];
