@@ -194,6 +194,10 @@
   let privFirst = true;
   let privCount = 0;
   let deliveredSent = {};
+  let beatTimer = null;
+  let unsubPresence = null;
+  let partnerPresence = null;
+  let lastTypingWrite = 0;
 
   const colors = ["#e57373", "#ba68c8", "#7986cb", "#4fc3f7", "#4db6ac", "#81c784", "#ffb74d", "#a1887f"];
 
@@ -275,6 +279,77 @@
     const mine = last.uid === myUid;
     document.getElementById("lastMsg").textContent = (mine ? "Aap: " : last.name + ": ") + last.text;
     document.getElementById("lastTime").textContent = listTime(last.time);
+  }
+
+  function beat(online) {
+    if (!myUid) return;
+    setDoc(doc(db, "presence", myUid), {
+      online: online,
+      lastSeen: serverTimestamp()
+    }, { merge: true }).catch(function (e) { console.log(e); });
+  }
+
+  function startBeat() {
+    if (beatTimer) clearInterval(beatTimer);
+    beat(true);
+    beatTimer = setInterval(function () {
+      if (document.visibilityState === "visible") beat(true);
+    }, 60000);
+  }
+
+  function stopBeat() {
+    if (beatTimer) {
+      clearInterval(beatTimer);
+      beatTimer = null;
+    }
+  }
+
+  function lastSeenText(t) {
+    const d = t.toDate();
+    const today = new Date();
+    const yest = new Date();
+    yest.setDate(today.getDate() - 1);
+    const time = formatTime(t);
+    if (d.toDateString() === today.toDateString()) return "today at " + time;
+    if (d.toDateString() === yest.toDateString()) return "yesterday at " + time;
+    return d.toLocaleDateString("en-IN") + " at " + time;
+  }
+
+  function lastIncomingTime() {
+    for (let i = privMessages.length - 1; i >= 0; i--) {
+      if (privMessages[i].uid !== myUid) return millis(privMessages[i].time);
+    }
+    return 0;
+  }
+
+  function refreshSub() {
+    if (mode !== "private") return;
+    const p = partnerPresence;
+    const now = Date.now();
+    let txt = "";
+    if (p) {
+      const typingAt = p.typingAt ? millis(p.typingAt) : 0;
+      if (p.typingTo === myUid && typingAt && now - typingAt < 8000 && typingAt > lastIncomingTime()) {
+        txt = "typing...";
+      } else if (p.online === true && p.lastSeen && now - millis(p.lastSeen) < 120000) {
+        txt = "online";
+      } else if (p.lastSeen) {
+        txt = "last seen " + lastSeenText(p.lastSeen);
+      }
+    }
+    chatSub.textContent = txt;
+  }
+
+  function stopPrivate() {
+    if (unsubPriv) {
+      unsubPriv();
+      unsubPriv = null;
+    }
+    if (unsubPresence) {
+      unsubPresence();
+      unsubPresence = null;
+    }
+    partnerPresence = null;
   }
 
   function tickFor(m, cd) {
@@ -434,10 +509,19 @@
       privCount = n;
       if (n > 0 && (wasFirst || (last.uid !== myUid && n > prevCount))) markRead();
       renderMessages();
+      refreshSub();
     }, function (err) {
       console.log(err);
     });
     setHeader("private", otherName, otherUid);
+    partnerPresence = null;
+    if (unsubPresence) unsubPresence();
+    unsubPresence = onSnapshot(doc(db, "presence", otherUid), function (snap) {
+      partnerPresence = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : null;
+      refreshSub();
+    }, function (err) {
+      console.log(err);
+    });
     contacts.style.display = "none";
     home.style.display = "none";
     chat.style.display = "flex";
@@ -501,18 +585,23 @@
     authBtn.disabled = false;
   });
 
-  document.getElementById("menuBtn").addEventListener("click", function () {
+  document.getElementById("menuBtn").addEventListener("click", async function () {
     if (confirm("Logout karna hai?")) {
+      try {
+        await setDoc(doc(db, "presence", myUid), {
+          online: false,
+          lastSeen: serverTimestamp()
+        }, { merge: true });
+      } catch (e) {
+        console.log(e);
+      }
       signOut(auth);
     }
   });
 
   document.getElementById("groupRow").addEventListener("click", function () {
     mode = "group";
-    if (unsubPriv) {
-      unsubPriv();
-      unsubPriv = null;
-    }
+    stopPrivate();
     setHeader("group");
     home.style.display = "none";
     chat.style.display = "flex";
@@ -522,10 +611,7 @@
   document.getElementById("backBtn").addEventListener("click", function () {
     chat.style.display = "none";
     home.style.display = "flex";
-    if (unsubPriv) {
-      unsubPriv();
-      unsubPriv = null;
-    }
+    stopPrivate();
   });
 
   document.getElementById("fab").addEventListener("click", function () {
@@ -581,7 +667,20 @@
   });
   box.addEventListener("input", function () {
     sendBtn.textContent = box.value.trim() === "" ? "🎤" : "➤";
+    if (mode === "private" && privOther !== "" && box.value.trim() !== "" && Date.now() - lastTypingWrite > 3000) {
+      lastTypingWrite = Date.now();
+      setDoc(doc(db, "presence", myUid), {
+        typingTo: privOther,
+        typingAt: serverTimestamp()
+      }, { merge: true }).catch(function (e) { console.log(e); });
+    }
   });
+
+  document.addEventListener("visibilitychange", function () {
+    beat(document.visibilityState === "visible");
+  });
+
+  setInterval(refreshSub, 5000);
 
   onAuthStateChanged(auth, function (user) {
     boot.style.display = "none";
@@ -590,6 +689,7 @@
       myName = user.displayName || signupName || user.email.split("@")[0];
       authBox.style.display = "none";
       saveProfile(user.uid, myName);
+      startBeat();
       if (unsubUsers) unsubUsers();
       unsubUsers = onSnapshot(collection(db, "users"), function (snapshot) {
         allUsers = snapshot.docs.map(function (d) {
@@ -667,6 +767,8 @@
         unsubPriv();
         unsubPriv = null;
       }
+      stopBeat();
+      stopPrivate();
       chatsList = [];
       rawChats = [];
       deliveredSent = {};
