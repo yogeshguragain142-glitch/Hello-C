@@ -142,6 +142,20 @@
   .emo { width: 12.5%; text-align: center; font-size: 26px; padding: 7px 0; border-radius: 8px; }
   .emo:active { background: rgba(0,0,0,0.1); }
   .emonote { width: 100%; text-align: center; color: #667781; font-size: 14px; padding: 30px 16px; }
+  .sysmsg { align-self: center; max-width: 86%; background: rgba(255,255,255,0.92); color: #54656f; font-size: 12.5px; text-align: center; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,0.1); margin: 4px 0; overflow-wrap: anywhere; }
+  #ginfo { display: none; background: white; }
+  .gibody { flex: 1; overflow-y: auto; padding-bottom: 30px; }
+  .gibig { text-align: center; padding: 10px 16px 12px; border-bottom: 8px solid #f0f2f5; }
+  .gibig .bigav { margin-bottom: 10px; }
+  .giname { font-size: 22px; font-weight: bold; color: #111b21; overflow-wrap: anywhere; }
+  .gisub { font-size: 14px; color: #667781; margin-top: 4px; }
+  .gilink { color: #008069; font-size: 15px; padding: 10px; }
+  #giEditBox { display: none; align-items: center; gap: 6px; justify-content: center; margin-top: 8px; }
+  #giEditBox input { border: none; border-bottom: 2px solid #008069; font-size: 17px; padding: 6px 2px; outline: none; width: 62%; background: transparent; }
+  #giEditBox span { font-size: 22px; padding: 6px 10px; }
+  .admintag { font-size: 12px; color: #1fa855; border: 1px solid #1fa855; border-radius: 6px; padding: 1px 6px; flex: none; }
+  .gx { font-size: 20px; color: #d93025; padding: 6px 10px; flex: none; }
+  .gileave { color: #d93025; font-size: 17px; padding: 18px 20px; border-top: 8px solid #f0f2f5; margin-top: 8px; }
   #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
 </style>
 </head>
@@ -175,7 +189,7 @@
     <header>
       <span class="back" id="backBtn">←</span>
       <div class="avatar" id="chatAvatar">👥</div>
-      <div class="title"><b id="chatTitle">Mera Chat</b><small id="chatSub">sab dost</small></div>
+      <div class="title" id="chatTitleBox"><b id="chatTitle">Mera Chat</b><small id="chatSub">sab dost</small></div>
       <span class="dots">⋮</span>
     </header>
     <div id="messages"></div>
@@ -219,12 +233,35 @@
   <div id="newgroup" class="screen">
     <header>
       <span class="back" id="ngBack">←</span>
-      <div class="title"><b>Naya group</b><small id="ngCount">Members chuno</small></div>
+      <div class="title"><b id="ngTitle">Naya group</b><small id="ngCount">Members chuno</small></div>
     </header>
-    <div class="ngname"><input id="ngName" placeholder="Group ka naam" maxlength="40"></div>
+    <div class="ngname" id="ngNameBox"><input id="ngName" placeholder="Group ka naam" maxlength="40"></div>
     <div class="search"><span>🔍</span><input id="ngSearch" placeholder="Dost dhundho"></div>
     <div id="nglist"></div>
     <div class="fab" id="ngCreate">✔</div>
+  </div>
+
+  <div id="ginfo" class="screen">
+    <header>
+      <span class="back" id="giBack">←</span>
+      <div class="title"><b>Group info</b></div>
+    </header>
+    <div class="gibody">
+      <div class="gibig">
+        <div class="avatar bigav" id="giAvatar">👥</div>
+        <div class="giname" id="giName"></div>
+        <div class="gisub" id="giSub"></div>
+        <div class="gilink" id="giEdit">✏️ Naam badlo</div>
+        <div id="giEditBox"><input id="giNameInput" maxlength="40"><span id="giNameSave">✔</span><span id="giNameCancel">✕</span></div>
+      </div>
+      <div class="sectionlabel" id="giCount"></div>
+      <div class="row" id="giAdd">
+        <div class="avatar" style="background:#1fa855">➕</div>
+        <div class="rowtext"><b style="font-size:17px">Member jodo</b></div>
+      </div>
+      <div id="giList"></div>
+      <div class="gileave" id="giLeave">🚪 Group chhodo</div>
+    </div>
   </div>
 
   <div id="profile" class="screen">
@@ -370,6 +407,13 @@
   const emojiTabs = document.getElementById("emojiTabs");
   const emojiGrid = document.getElementById("emojiGrid");
   let emojiTab = 1;
+  const ginfo = document.getElementById("ginfo");
+  const giList = document.getElementById("giList");
+  const giNameInput = document.getElementById("giNameInput");
+  const giEditBox = document.getElementById("giEditBox");
+  let ngMode = "create";
+  let giEditing = false;
+  let leavingGroup = false;
 
   let myName = "";
   let myUid = "";
@@ -802,6 +846,13 @@
     msgEls = {};
     voiceUI = {};
     msgs.forEach(function (m) {
+      if (m.system) {
+        const sd = document.createElement("div");
+        sd.className = "sysmsg";
+        sd.textContent = m.text;
+        list.appendChild(sd);
+        return;
+      }
       const mine = m.uid === myUid;
       const div = document.createElement("div");
       div.className = "msg " + (mine ? "me" : "other");
@@ -1391,7 +1442,9 @@
   function renderNg() {
     ngList.innerHTML = "";
     const q = ngSearch.value.trim().toLowerCase();
+    const have = ngMode === "add" ? (privMembers || []) : [];
     allUsers.filter(function (u) {
+      if (have.indexOf(u.uid) >= 0) return false;
       return q === "" || (u.name || "").toLowerCase().indexOf(q) >= 0;
     }).forEach(function (u) {
       const row = document.createElement("div");
@@ -1427,6 +1480,9 @@
       toast("Abhi koi dost nahi hai");
       return;
     }
+    ngMode = "create";
+    document.getElementById("ngTitle").textContent = "Naya group";
+    document.getElementById("ngNameBox").style.display = "";
     ngSelected = {};
     ngName.value = "";
     ngSearch.value = "";
@@ -1483,10 +1539,276 @@
   document.getElementById("newGroupRow").addEventListener("click", openNewGroup);
   document.getElementById("ngBack").addEventListener("click", function () {
     newgroup.style.display = "none";
-    contacts.style.display = "flex";
+    if (ngMode === "add") {
+      ginfo.style.display = "flex";
+      renderGinfo();
+    } else {
+      contacts.style.display = "flex";
+    }
   });
   ngSearch.addEventListener("input", renderNg);
-  document.getElementById("ngCreate").addEventListener("click", createGroup);
+  document.getElementById("ngCreate").addEventListener("click", function () {
+    if (ngMode === "add") addMembers(); else createGroup();
+  });
+
+  function curGroup() {
+    return rawChats.find(function (c) { return c.id === privId && c.isGroup === true; });
+  }
+
+  function sysMsg(text) {
+    return { text: text, name: myName, uid: myUid, time: serverTimestamp(), system: true };
+  }
+
+  function lastInfo(text) {
+    return { lastText: text, lastUid: "", lastName: myName, lastTime: serverTimestamp() };
+  }
+
+  function showHomeFromGroup() {
+    ginfo.style.display = "none";
+    newgroup.style.display = "none";
+    contacts.style.display = "none";
+    chat.style.display = "none";
+    home.style.display = "flex";
+    resetVoice();
+    closeEmoji();
+    stopPrivate();
+    clearReply();
+    closeSheet();
+    giEditing = false;
+    ngMode = "create";
+  }
+
+  function bounceFromGroup() {
+    showHomeFromGroup();
+    toast("Aap ab is group mein nahi hain");
+  }
+
+  function syncGroupState() {
+    if (mode !== "private" || !privIsGroup || leavingGroup) return;
+    const c = curGroup();
+    if (!c) {
+      bounceFromGroup();
+      return;
+    }
+    privMembers = (c.members || []).slice();
+    setHeader("gchat", c.groupName || "Group", c.id, membersLine(c));
+    if (ginfo.style.display === "flex") renderGinfo();
+  }
+
+  function renderGinfo() {
+    const c = curGroup();
+    if (!c) return;
+    const isAdmin = c.admin === myUid;
+    const members = (c.members || []).slice();
+    document.getElementById("giAvatar").style.background = colorFor(c.id);
+    document.getElementById("giName").textContent = c.groupName || "Group";
+    document.getElementById("giSub").textContent = "Group · " + members.length + " members";
+    document.getElementById("giEdit").style.display = (isAdmin && !giEditing) ? "block" : "none";
+    giEditBox.style.display = (isAdmin && giEditing) ? "flex" : "none";
+    document.getElementById("giAdd").style.display = isAdmin ? "flex" : "none";
+    document.getElementById("giCount").textContent = members.length + " members";
+    giList.innerHTML = "";
+    members.sort(function (a, b) {
+      if (a === myUid) return -1;
+      if (b === myUid) return 1;
+      return nameOf(a, c).localeCompare(nameOf(b, c));
+    });
+    members.forEach(function (u) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const av = document.createElement("div");
+      av.className = "avatar letter";
+      av.style.background = colorFor(u);
+      const nm = u === myUid ? "Aap" : nameOf(u, c);
+      av.textContent = nm.charAt(0).toUpperCase();
+      const txt = document.createElement("div");
+      txt.className = "rowtext";
+      const b = document.createElement("b");
+      b.textContent = nm;
+      b.style.fontSize = "17px";
+      txt.appendChild(b);
+      row.appendChild(av);
+      row.appendChild(txt);
+      if (u === c.admin) {
+        const tag = document.createElement("span");
+        tag.className = "admintag";
+        tag.textContent = "Group admin";
+        row.appendChild(tag);
+      } else if (isAdmin) {
+        const x = document.createElement("span");
+        x.className = "gx";
+        x.textContent = "✕";
+        x.addEventListener("click", function () { removeMember(u); });
+        row.appendChild(x);
+      }
+      giList.appendChild(row);
+    });
+  }
+
+  function openGinfo() {
+    if (mode !== "private" || !privIsGroup || !curGroup()) return;
+    resetVoice();
+    closeEmoji();
+    giEditing = false;
+    chat.style.display = "none";
+    ginfo.style.display = "flex";
+    renderGinfo();
+  }
+
+  function closeGinfo() {
+    ginfo.style.display = "none";
+    chat.style.display = "flex";
+    giEditing = false;
+    renderMessages();
+  }
+
+  async function saveGroupName() {
+    const c = curGroup();
+    if (!c || c.admin !== myUid) return;
+    const name = giNameInput.value.trim();
+    if (name === "") {
+      toast("Naam khaali nahi ho sakta");
+      return;
+    }
+    if (name === c.groupName) {
+      giEditing = false;
+      renderGinfo();
+      return;
+    }
+    const text = myName + " ne group ka naam badal kar \"" + name + "\" kar diya";
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
+      batch.update(doc(db, "chats", privId), Object.assign({ groupName: name }, lastInfo(text)));
+      await batch.commit();
+    } catch (e) {
+      console.log(e);
+      toast("Naam nahi badla. Internet check karo.");
+      return;
+    }
+    giEditing = false;
+    renderGinfo();
+  }
+
+  async function removeMember(uid) {
+    const c = curGroup();
+    if (!c || c.admin !== myUid || uid === myUid) return;
+    const nm = nameOf(uid, c);
+    if (!confirm(nm + " ko group se hatana hai?")) return;
+    const text = myName + " ne " + nm + " ko hataya";
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
+      batch.update(doc(db, "chats", privId), Object.assign({
+        members: (c.members || []).filter(function (u) { return u !== uid; })
+      }, lastInfo(text)));
+      await batch.commit();
+    } catch (e) {
+      console.log(e);
+      toast("Hata nahi paye. Internet check karo.");
+    }
+  }
+
+  function openAddMembers() {
+    const c = curGroup();
+    if (!c || c.admin !== myUid) return;
+    const free = allUsers.filter(function (u) { return (c.members || []).indexOf(u.uid) < 0; });
+    if (free.length === 0) {
+      toast("Sabhi dost pehle se group mein hain");
+      return;
+    }
+    ngMode = "add";
+    document.getElementById("ngTitle").textContent = "Member jodo";
+    document.getElementById("ngNameBox").style.display = "none";
+    ngSelected = {};
+    ngSearch.value = "";
+    ngUpdateCount();
+    renderNg();
+    ginfo.style.display = "none";
+    newgroup.style.display = "flex";
+  }
+
+  async function addMembers() {
+    const c = curGroup();
+    if (!c || c.admin !== myUid || ngCreating) return;
+    const sel = Object.keys(ngSelected).filter(function (u) {
+      return ngSelected[u] && (c.members || []).indexOf(u) < 0;
+    });
+    if (sel.length === 0) {
+      toast("Kam se kam 1 dost chuno");
+      return;
+    }
+    if ((c.members || []).length + sel.length > 50) {
+      toast("Group mein 50 se zyada members nahi ho sakte");
+      return;
+    }
+    ngCreating = true;
+    const text = myName + " ne " + sel.map(function (u) { return nameOf(u); }).join(", ") + " ko add kiya";
+    const upd = Object.assign({ members: (c.members || []).concat(sel).sort() }, lastInfo(text));
+    sel.forEach(function (u) {
+      upd["names." + u] = nameOf(u);
+      upd["unread." + u] = 1;
+    });
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
+      batch.update(doc(db, "chats", privId), upd);
+      await batch.commit();
+    } catch (e) {
+      console.log(e);
+      ngCreating = false;
+      toast("Member nahi jude. Internet check karo.");
+      return;
+    }
+    ngCreating = false;
+    ngMode = "create";
+    newgroup.style.display = "none";
+    ginfo.style.display = "flex";
+    renderGinfo();
+  }
+
+  async function leaveGroup() {
+    const c = curGroup();
+    if (!c) return;
+    if (!confirm("Group chhodna hai?")) return;
+    const rest = (c.members || []).filter(function (u) { return u !== myUid; });
+    const text = myName + " ne group chhod diya";
+    const upd = Object.assign({ members: rest }, lastInfo(text));
+    if (c.admin === myUid && rest.length > 0) upd.admin = rest[0];
+    leavingGroup = true;
+    try {
+      const batch = writeBatch(db);
+      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
+      batch.update(doc(db, "chats", privId), upd);
+      await batch.commit();
+    } catch (e) {
+      console.log(e);
+      leavingGroup = false;
+      toast("Group nahi chhoda. Internet check karo.");
+      return;
+    }
+    showHomeFromGroup();
+    leavingGroup = false;
+    toast("Aapne group chhod diya");
+  }
+
+  chatAvatar.addEventListener("click", openGinfo);
+  document.getElementById("chatTitleBox").addEventListener("click", openGinfo);
+  document.getElementById("giBack").addEventListener("click", closeGinfo);
+  document.getElementById("giEdit").addEventListener("click", function () {
+    const c = curGroup();
+    if (!c || c.admin !== myUid) return;
+    giEditing = true;
+    giNameInput.value = c.groupName || "";
+    renderGinfo();
+  });
+  document.getElementById("giNameSave").addEventListener("click", saveGroupName);
+  document.getElementById("giNameCancel").addEventListener("click", function () {
+    giEditing = false;
+    renderGinfo();
+  });
+  document.getElementById("giAdd").addEventListener("click", openAddMembers);
+  document.getElementById("giLeave").addEventListener("click", leaveGroup);
 
   async function postMessage(text, extra) {
     stickBottom = true;
@@ -1941,6 +2263,7 @@
           }
         });
         renderChatList();
+        syncGroupState();
         if (mode === "private" && chat.style.display === "flex") renderMessages();
       }, function (err) {
         console.log(err);
@@ -2005,6 +2328,10 @@
       signupName = "";
       contacts.style.display = "none";
       newgroup.style.display = "none";
+      ginfo.style.display = "none";
+      giEditing = false;
+      leavingGroup = false;
+      ngMode = "create";
       ngSelected = {};
       allMessages = [];
       list.innerHTML = "";
