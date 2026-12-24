@@ -123,6 +123,16 @@
   @keyframes recblink { 50% { opacity: 0.2; } }
   #recTime { font-size: 17px; color: #111b21; font-variant-numeric: tabular-nums; }
   #recHint { flex: 1; min-width: 0; font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .title { min-width: 0; }
+  #chatSub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #newgroup { display: none; background: white; }
+  .ngname { margin: 12px 16px 0; }
+  .ngname input { width: 100%; border: none; border-bottom: 2px solid #008069; padding: 10px 2px; font-size: 17px; outline: none; background: transparent; }
+  #nglist { flex: 1; overflow-y: auto; padding-bottom: 100px; }
+  .chk { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #c4ccd0; display: flex; align-items: center; justify-content: center; color: white; font-size: 15px; flex: none; }
+  .chk.on { background: #1fa855; border-color: #1fa855; }
+  #ngCreate { bottom: 24px; }
+  #newGroupRow b { font-size: 17px; color: #111b21; }
   #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
 </style>
 </head>
@@ -186,7 +196,22 @@
       <div class="title"><b>Naya chat</b><small id="contactCount">dost dhundh rahe hain...</small></div>
     </header>
     <div class="search"><span>🔍</span><input id="contactSearch" placeholder="Dost ka naam dhundho"></div>
+    <div class="row" id="newGroupRow">
+      <div class="avatar" style="background:#1fa855">👥</div>
+      <div class="rowtext"><b>Naya group</b></div>
+    </div>
     <div id="contactlist"></div>
+  </div>
+
+  <div id="newgroup" class="screen">
+    <header>
+      <span class="back" id="ngBack">←</span>
+      <div class="title"><b>Naya group</b><small id="ngCount">Members chuno</small></div>
+    </header>
+    <div class="ngname"><input id="ngName" placeholder="Group ka naam" maxlength="40"></div>
+    <div class="search"><span>🔍</span><input id="ngSearch" placeholder="Dost dhundho"></div>
+    <div id="nglist"></div>
+    <div class="fab" id="ngCreate">✔</div>
   </div>
 
   <div id="profile" class="screen">
@@ -318,6 +343,15 @@
   let recStarting = false;
   let player = null;
   let voiceUI = {};
+  const newgroup = document.getElementById("newgroup");
+  const ngName = document.getElementById("ngName");
+  const ngSearch = document.getElementById("ngSearch");
+  const ngList = document.getElementById("nglist");
+  const ngCount = document.getElementById("ngCount");
+  let privIsGroup = false;
+  let privMembers = [];
+  let ngSelected = {};
+  let ngCreating = false;
 
   let myName = "";
   let myUid = "";
@@ -488,7 +522,7 @@
   }
 
   function refreshSub() {
-    if (mode !== "private") return;
+    if (mode !== "private" || privIsGroup) return;
     const p = partnerPresence;
     const now = Date.now();
     let txt = "";
@@ -515,6 +549,8 @@
       unsubPresence = null;
     }
     partnerPresence = null;
+    privIsGroup = false;
+    privMembers = [];
   }
 
   function tickFor(m, cd) {
@@ -523,12 +559,20 @@
     span.textContent = " ✓";
     if (mode !== "private" || !cd) return span;
     const t = millis(m.time);
-    const readAt = cd.lastRead && cd.lastRead[privOther] ? millis(cd.lastRead[privOther]) : 0;
-    const delAt = cd.delivered && cd.delivered[privOther] ? millis(cd.delivered[privOther]) : 0;
-    if (t && t <= readAt) {
+    const others = privIsGroup ? privMembers.filter(function (u) { return u !== myUid; }) : [privOther];
+    if (!t || others.length === 0) return span;
+    let allRead = true;
+    let allDel = true;
+    others.forEach(function (u) {
+      const readAt = cd.lastRead && cd.lastRead[u] ? millis(cd.lastRead[u]) : 0;
+      const delAt = cd.delivered && cd.delivered[u] ? millis(cd.delivered[u]) : 0;
+      if (t > readAt) allRead = false;
+      if (t > Math.max(readAt, delAt)) allDel = false;
+    });
+    if (allRead) {
       span.className = "tick read";
       span.textContent = " ✓✓";
-    } else if (t && t <= delAt) {
+    } else if (allDel) {
       span.textContent = " ✓✓";
     }
     return span;
@@ -743,10 +787,11 @@
       const mine = m.uid === myUid;
       const div = document.createElement("div");
       div.className = "msg " + (mine ? "me" : "other");
-      if (!mine && mode === "group") {
+      if (!mine && (mode === "group" || privIsGroup)) {
         const who = document.createElement("div");
         who.className = "name";
         who.textContent = m.name;
+        if (privIsGroup && mode === "private" && m.uid) who.style.color = colorFor(m.uid);
         div.appendChild(who);
       }
       if (m.replyTo && !m.deleted) {
@@ -834,8 +879,14 @@
     return t ? t.toMillis() : 0;
   }
 
-  function setHeader(kind, name, uid) {
-    if (kind === "group") {
+  function setHeader(kind, name, uid, sub) {
+    if (kind === "gchat") {
+      chatAvatar.className = "avatar";
+      chatAvatar.style.background = colorFor(uid);
+      chatAvatar.textContent = "👥";
+      chatTitle.textContent = name;
+      chatSub.textContent = sub || "";
+    } else if (kind === "group") {
       chatAvatar.className = "avatar";
       chatAvatar.style.background = "";
       chatAvatar.textContent = "👥";
@@ -857,9 +908,10 @@
     document.getElementById("groupRow").style.display = groupShown ? "" : "none";
     let shownCount = groupShown ? 1 : 0;
     chatsList.forEach(function (c) {
-      const otherUid = (c.members || []).find(function (u) { return u !== myUid; });
+      const isG = c.isGroup === true;
+      const otherUid = isG ? c.id : (c.members || []).find(function (u) { return u !== myUid; });
       if (!otherUid) return;
-      const name = nameOf(otherUid, c);
+      const name = isG ? (c.groupName || "Group") : nameOf(otherUid, c);
       if (q !== "" && name.toLowerCase().indexOf(q) < 0 && (c.lastText || "").toLowerCase().indexOf(q) < 0) return;
       shownCount++;
       const row = document.createElement("div");
@@ -867,7 +919,7 @@
       const av = document.createElement("div");
       av.className = "avatar letter";
       av.style.background = colorFor(otherUid);
-      av.textContent = name.charAt(0).toUpperCase();
+      av.textContent = isG ? "👥" : name.charAt(0).toUpperCase();
       const txt = document.createElement("div");
       txt.className = "rowtext";
       const top = document.createElement("div");
@@ -884,7 +936,7 @@
       bottom.className = "rowbottom";
       const prev = document.createElement("div");
       prev.className = "preview";
-      prev.textContent = (c.lastUid === myUid ? "Aap: " : "") + c.lastText;
+      prev.textContent = (c.lastUid === myUid ? "Aap: " : (isG && c.lastUid && c.lastName ? c.lastName + ": " : "")) + c.lastText;
       bottom.appendChild(prev);
       if (unread > 0) {
         const badge = document.createElement("span");
@@ -896,7 +948,9 @@
       txt.appendChild(bottom);
       row.appendChild(av);
       row.appendChild(txt);
-      row.addEventListener("click", function () { openPrivate(otherUid, name); });
+      row.addEventListener("click", function () {
+        if (isG) openGroupChat(c); else openPrivate(otherUid, name);
+      });
       chatListEl.appendChild(row);
     });
     if (q !== "" && shownCount === 0) {
@@ -912,6 +966,31 @@
     searchText = "";
     searchBox.value = "";
     renderChatList();
+  }
+
+  function subscribePriv(id) {
+    privFirst = true;
+    privCount = 0;
+    privMessages = [];
+    if (unsubPriv) unsubPriv();
+    unsubPriv = onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("time")), function (snapshot) {
+      privMessages = snapshot.docs.map(function (d) {
+        const x = d.data({ serverTimestamps: "estimate" });
+        x.id = d.id;
+        return x;
+      });
+      const n = privMessages.length;
+      const last = privMessages[n - 1];
+      const wasFirst = privFirst;
+      const prevCount = privCount;
+      privFirst = false;
+      privCount = n;
+      if (n > 0 && (wasFirst || (last.uid !== myUid && n > prevCount))) markRead();
+      renderMessages();
+      refreshSub();
+    }, function (err) {
+      console.log(err);
+    });
   }
 
   async function openPrivate(otherUid, otherName) {
@@ -935,28 +1014,9 @@
     mode = "private";
     privId = id;
     privOther = otherUid;
-    privFirst = true;
-    privCount = 0;
-    privMessages = [];
-    if (unsubPriv) unsubPriv();
-    unsubPriv = onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("time")), function (snapshot) {
-      privMessages = snapshot.docs.map(function (d) {
-        const x = d.data({ serverTimestamps: "estimate" });
-        x.id = d.id;
-        return x;
-      });
-      const n = privMessages.length;
-      const last = privMessages[n - 1];
-      const wasFirst = privFirst;
-      const prevCount = privCount;
-      privFirst = false;
-      privCount = n;
-      if (n > 0 && (wasFirst || (last.uid !== myUid && n > prevCount))) markRead();
-      renderMessages();
-      refreshSub();
-    }, function (err) {
-      console.log(err);
-    });
+    privIsGroup = false;
+    privMembers = [];
+    subscribePriv(id);
     setHeader("private", otherName, otherUid);
     partnerPresence = null;
     if (unsubPresence) unsubPresence();
@@ -967,6 +1027,33 @@
       console.log(err);
     });
     contacts.style.display = "none";
+    home.style.display = "none";
+    chat.style.display = "flex";
+    renderMessages();
+  }
+
+  function membersLine(c) {
+    return (c.members || []).map(function (u) { return u === myUid ? "Aap" : nameOf(u, c); }).join(", ");
+  }
+
+  function openGroupChat(c) {
+    clearSearch();
+    clearReply();
+    stickBottom = true;
+    mode = "private";
+    privId = c.id;
+    privOther = "";
+    privIsGroup = true;
+    privMembers = (c.members || []).slice();
+    if (unsubPresence) {
+      unsubPresence();
+      unsubPresence = null;
+    }
+    partnerPresence = null;
+    subscribePriv(c.id);
+    setHeader("gchat", c.groupName || "Group", c.id, membersLine(c));
+    contacts.style.display = "none";
+    newgroup.style.display = "none";
     home.style.display = "none";
     chat.style.display = "flex";
     renderMessages();
@@ -1143,6 +1230,111 @@
     home.style.display = "flex";
   });
 
+  function ngUpdateCount() {
+    const n = Object.keys(ngSelected).filter(function (u) { return ngSelected[u]; }).length;
+    ngCount.textContent = n === 0 ? "Members chuno" : n + " chune";
+  }
+
+  function renderNg() {
+    ngList.innerHTML = "";
+    const q = ngSearch.value.trim().toLowerCase();
+    allUsers.filter(function (u) {
+      return q === "" || (u.name || "").toLowerCase().indexOf(q) >= 0;
+    }).forEach(function (u) {
+      const row = document.createElement("div");
+      row.className = "row";
+      const av = document.createElement("div");
+      av.className = "avatar letter";
+      av.style.background = colorFor(u.uid);
+      av.textContent = (u.name || "?").charAt(0).toUpperCase();
+      const txt = document.createElement("div");
+      txt.className = "rowtext";
+      const nm = document.createElement("b");
+      nm.textContent = u.name || "Naam nahi";
+      nm.style.fontSize = "17px";
+      txt.appendChild(nm);
+      const chk = document.createElement("span");
+      chk.className = "chk" + (ngSelected[u.uid] ? " on" : "");
+      chk.textContent = ngSelected[u.uid] ? "✓" : "";
+      row.appendChild(av);
+      row.appendChild(txt);
+      row.appendChild(chk);
+      row.addEventListener("click", function () {
+        ngSelected[u.uid] = !ngSelected[u.uid];
+        chk.className = "chk" + (ngSelected[u.uid] ? " on" : "");
+        chk.textContent = ngSelected[u.uid] ? "✓" : "";
+        ngUpdateCount();
+      });
+      ngList.appendChild(row);
+    });
+  }
+
+  function openNewGroup() {
+    if (allUsers.length === 0) {
+      toast("Abhi koi dost nahi hai");
+      return;
+    }
+    ngSelected = {};
+    ngName.value = "";
+    ngSearch.value = "";
+    ngUpdateCount();
+    renderNg();
+    contacts.style.display = "none";
+    newgroup.style.display = "flex";
+  }
+
+  async function createGroup() {
+    if (ngCreating) return;
+    const name = ngName.value.trim();
+    const sel = Object.keys(ngSelected).filter(function (u) { return ngSelected[u]; });
+    if (name === "") {
+      toast("Group ka naam likho");
+      return;
+    }
+    if (sel.length === 0) {
+      toast("Kam se kam 1 dost chuno");
+      return;
+    }
+    ngCreating = true;
+    const members = [myUid].concat(sel).sort();
+    const names = {};
+    const unread = {};
+    members.forEach(function (u) {
+      names[u] = u === myUid ? myName : nameOf(u);
+      unread[u] = u === myUid ? 0 : 1;
+    });
+    const ref = doc(collection(db, "chats"));
+    try {
+      await setDoc(ref, {
+        isGroup: true,
+        groupName: name,
+        admin: myUid,
+        members: members,
+        names: names,
+        unread: unread,
+        lastText: "👥 " + myName + " ne group banaya",
+        lastUid: "",
+        lastName: myName,
+        lastTime: serverTimestamp()
+      });
+    } catch (e) {
+      console.log(e);
+      ngCreating = false;
+      alert("Group nahi bana. Internet check karo.");
+      return;
+    }
+    ngCreating = false;
+    openGroupChat({ id: ref.id, isGroup: true, groupName: name, members: members, names: names });
+  }
+
+  document.getElementById("newGroupRow").addEventListener("click", openNewGroup);
+  document.getElementById("ngBack").addEventListener("click", function () {
+    newgroup.style.display = "none";
+    contacts.style.display = "flex";
+  });
+  ngSearch.addEventListener("input", renderNg);
+  document.getElementById("ngCreate").addEventListener("click", createGroup);
+
   async function postMessage(text, extra) {
     stickBottom = true;
     try {
@@ -1162,13 +1354,20 @@
           uid: myUid,
           time: serverTimestamp()
         }, extra));
-        batch.update(doc(db, "chats", privId), {
+        const upd = {
           lastText: preview.slice(0, 200),
           lastUid: myUid,
           lastName: myName,
-          lastTime: serverTimestamp(),
-          ["unread." + privOther]: increment(1)
-        });
+          lastTime: serverTimestamp()
+        };
+        if (privIsGroup) {
+          privMembers.forEach(function (u) {
+            if (u !== myUid) upd["unread." + u] = increment(1);
+          });
+        } else {
+          upd["unread." + privOther] = increment(1);
+        }
+        batch.update(doc(db, "chats", privId), upd);
         await batch.commit();
       }
     } catch (e) {
@@ -1640,6 +1839,8 @@
       renderChatList();
       signupName = "";
       contacts.style.display = "none";
+      newgroup.style.display = "none";
+      ngSelected = {};
       allMessages = [];
       list.innerHTML = "";
       document.getElementById("lastMsg").textContent = "Koi message nahi";
