@@ -111,6 +111,18 @@
   .pvbar { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1f2c34; }
   .pvbar input { flex: 1; min-width: 0; border: none; outline: none; background: #2a3942; color: white; border-radius: 22px; padding: 12px 16px; font-size: 16px; }
   #pvSend { width: 48px; height: 48px; border: none; border-radius: 50%; background: #00a884; color: white; font-size: 20px; }
+  .voice { display: flex; align-items: center; gap: 8px; min-width: 210px; padding: 2px 0 0; }
+  .vplay { width: 38px; height: 38px; border: none; border-radius: 50%; background: #008069; color: white; font-size: 15px; flex: none; }
+  .vbar { flex: 1; height: 4px; background: rgba(0,0,0,0.15); border-radius: 2px; overflow: hidden; }
+  .vfill { height: 100%; width: 0; background: #008069; }
+  .vtime { font-size: 12px; color: #667781; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
+  .msg.voiceonly .meta { float: none; display: block; text-align: right; margin: 0; }
+  #recBar { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; background: white; border-radius: 24px; padding: 4px 12px; min-height: 46px; }
+  #recCancel { font-size: 22px; padding: 4px; }
+  .recdot { width: 10px; height: 10px; border-radius: 50%; background: #e53935; animation: recblink 1s infinite; flex: none; }
+  @keyframes recblink { 50% { opacity: 0.2; } }
+  #recTime { font-size: 17px; color: #111b21; font-variant-numeric: tabular-nums; }
+  #recHint { flex: 1; min-width: 0; font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
 </style>
 </head>
@@ -153,10 +165,16 @@
       <span id="replyClose">✕</span>
     </div>
     <footer>
-      <div class="inputwrap">
+      <div class="inputwrap" id="inputWrap">
         <span>😊</span>
         <input id="box" placeholder="Message">
         <span id="attachBtn">📎</span>
+      </div>
+      <div id="recBar">
+        <span id="recCancel">🗑️</span>
+        <span class="recdot"></span>
+        <span id="recTime">0:00</span>
+        <span id="recHint">Bolo... bhejne ke liye ➤</span>
       </div>
       <button id="sendBtn">🎤</button>
     </footer>
@@ -292,6 +310,14 @@
   const pvSend = document.getElementById("pvSend");
   const viewer = document.getElementById("viewer");
   const viewerImg = document.getElementById("viewerImg");
+  const recBar = document.getElementById("recBar");
+  const recTime = document.getElementById("recTime");
+  const inputWrap = document.getElementById("inputWrap");
+  const MAXSEC = 90;
+  let rec = null;
+  let recStarting = false;
+  let player = null;
+  let voiceUI = {};
 
   let myName = "";
   let myUid = "";
@@ -596,10 +622,10 @@
     if (!confirm("Ye message sabke liye delete karna hai?")) return;
     try {
       if (mode === "group") {
-        await updateDoc(doc(db, "messages", m.id), { deleted: true, text: "", image: "" });
+        await updateDoc(doc(db, "messages", m.id), { deleted: true, text: "", image: "", audio: "" });
       } else {
         const batch = writeBatch(db);
-        batch.update(doc(db, "chats", privId, "messages", m.id), { deleted: true, text: "", image: "" });
+        batch.update(doc(db, "chats", privId, "messages", m.id), { deleted: true, text: "", image: "", audio: "" });
         const lastMsg = privMessages[privMessages.length - 1];
         if (lastMsg && lastMsg.id === m.id) {
           batch.update(doc(db, "chats", privId), { lastText: "🚫 Message delete kiya gaya" });
@@ -617,7 +643,7 @@
     sheetOpenedAt = Date.now();
     const mine = m.uid === myUid;
     document.getElementById("shReply").style.display = m.deleted ? "none" : "block";
-    document.getElementById("shCopy").style.display = m.deleted ? "none" : "block";
+    document.getElementById("shCopy").style.display = (m.deleted || m.audio) ? "none" : "block";
     document.getElementById("shDelAll").style.display = (mine && !m.deleted) ? "block" : "none";
     sheetBackdrop.style.display = "block";
     sheet.style.display = "block";
@@ -712,6 +738,7 @@
     const nearBottom = stickBottom || (list.scrollHeight - list.scrollTop - list.clientHeight < 150);
     list.innerHTML = "";
     msgEls = {};
+    voiceUI = {};
     msgs.forEach(function (m) {
       const mine = m.uid === myUid;
       const div = document.createElement("div");
@@ -747,6 +774,33 @@
         photoOnly = m.text === "📷 Photo";
         if (photoOnly) div.className += " imgonly";
       }
+      let voiceOnly = false;
+      if (m.audio && !m.deleted) {
+        voiceOnly = true;
+        div.className += " voiceonly";
+        const v = document.createElement("div");
+        v.className = "voice";
+        const pb = document.createElement("button");
+        pb.className = "vplay";
+        pb.textContent = "▶";
+        const bar = document.createElement("div");
+        bar.className = "vbar";
+        const fill = document.createElement("div");
+        fill.className = "vfill";
+        bar.appendChild(fill);
+        const vt = document.createElement("span");
+        vt.className = "vtime";
+        vt.textContent = fmtDur(m.dur || 0);
+        v.appendChild(pb);
+        v.appendChild(bar);
+        v.appendChild(vt);
+        div.appendChild(v);
+        if (m.id) {
+          voiceUI[m.id] = { btn: pb, fill: fill, time: vt, dur: m.dur || 0 };
+          pb.addEventListener("click", function () { playMsg(m); });
+          paintVoice(m.id);
+        }
+      }
       const txt = document.createElement("span");
       if (m.deleted) {
         txt.className = "deltext";
@@ -758,12 +812,13 @@
       meta.className = "meta";
       meta.textContent = formatTime(m.time);
       if (mine && !m.deleted) meta.appendChild(tickFor(m, cd));
-      if (!photoOnly) div.appendChild(txt);
+      if (!photoOnly && !voiceOnly) div.appendChild(txt);
       div.appendChild(meta);
       attachPress(div, m);
       if (m.id) msgEls[m.id] = div;
       list.appendChild(div);
     });
+    if (player && !voiceUI[player.id]) stopPlayer();
     list.scrollTop = nearBottom ? list.scrollHeight : keepTop;
     stickBottom = false;
   }
@@ -1070,6 +1125,7 @@
   document.getElementById("backBtn").addEventListener("click", function () {
     chat.style.display = "none";
     home.style.display = "flex";
+    resetVoice();
     stopPrivate();
     clearReply();
     closeSheet();
@@ -1129,6 +1185,187 @@
     const extra = replyingTo ? { replyTo: replyingTo } : {};
     clearReply();
     await postMessage(text, extra);
+  }
+
+  function fmtDur(sec) {
+    const t = Math.max(0, Math.floor(sec || 0));
+    return Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60);
+  }
+
+  function paintVoice(id) {
+    const ui = voiceUI[id];
+    if (!ui) return;
+    const on = player && player.id === id;
+    const a = on ? player.audio : null;
+    const cur = on ? (a.currentTime || 0) : 0;
+    ui.btn.textContent = (on && !a.paused) ? "⏸" : "▶";
+    ui.fill.style.width = (ui.dur ? Math.min(100, cur / ui.dur * 100) : 0) + "%";
+    ui.time.textContent = (on && cur > 0) ? fmtDur(cur) : fmtDur(ui.dur);
+  }
+
+  function stopPlayer() {
+    if (!player) return;
+    const old = player;
+    player = null;
+    try { old.audio.pause(); } catch (e) {}
+    paintVoice(old.id);
+  }
+
+  function playMsg(m) {
+    if (player && player.id === m.id) {
+      if (player.audio.paused) {
+        player.audio.play().catch(function () { toast("Voice play nahi hui"); });
+      } else {
+        player.audio.pause();
+      }
+      paintVoice(m.id);
+      return;
+    }
+    stopPlayer();
+    const a = new Audio(m.audio);
+    player = { id: m.id, audio: a };
+    a.addEventListener("timeupdate", function () { paintVoice(m.id); });
+    a.addEventListener("play", function () { paintVoice(m.id); });
+    a.addEventListener("pause", function () { paintVoice(m.id); });
+    a.addEventListener("ended", function () {
+      if (player && player.audio === a) player = null;
+      paintVoice(m.id);
+    });
+    a.addEventListener("error", function () {
+      toast("Voice play nahi hui");
+      if (player && player.audio === a) player = null;
+      paintVoice(m.id);
+    });
+    const pr = a.play();
+    if (pr && pr.catch) {
+      pr.catch(function () {
+        toast("Voice play nahi hui");
+        if (player && player.audio === a) player = null;
+        paintVoice(m.id);
+      });
+    }
+    paintVoice(m.id);
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise(function (resolve, reject) {
+      const fr = new FileReader();
+      fr.onload = function () { resolve(fr.result); };
+      fr.onerror = function () { reject(new Error("read")); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
+  function chatKey() {
+    return mode + ":" + (mode === "private" ? privId : "");
+  }
+
+  async function startRecording() {
+    if (rec || recStarting || myUid === "") return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+      toast("Is phone par voice record nahi ho sakti");
+      return;
+    }
+    stopPlayer();
+    recStarting = true;
+    let stream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      recStarting = false;
+      toast("Mic ki permission chahiye");
+      return;
+    }
+    recStarting = false;
+    if (chat.style.display === "none" || myUid === "") {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      return;
+    }
+    let mime = "";
+    ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].some(function (t) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) { mime = t; return true; }
+      return false;
+    });
+    let mr;
+    try {
+      const opts = { audioBitsPerSecond: 24000 };
+      if (mime) opts.mimeType = mime;
+      mr = new MediaRecorder(stream, opts);
+    } catch (e) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      toast("Is phone par voice record nahi ho sakti");
+      return;
+    }
+    const r = { mr: mr, stream: stream, chunks: [], startedAt: Date.now(), elapsed: 0, send: false, timer: null, key: chatKey(), mime: mr.mimeType || mime || "audio/webm" };
+    mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+    mr.onstop = function () { finishRecording(r); };
+    try {
+      mr.start();
+    } catch (e) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      toast("Record shuru nahi hui");
+      return;
+    }
+    rec = r;
+    recTime.textContent = "0:00";
+    inputWrap.style.display = "none";
+    recBar.style.display = "flex";
+    sendBtn.textContent = "➤";
+    r.timer = setInterval(function () {
+      const ms = Date.now() - r.startedAt;
+      recTime.textContent = fmtDur(ms / 1000);
+      if (ms >= MAXSEC * 1000) {
+        toast(MAXSEC + " second poore ho gaye, bhej diya");
+        stopRecording(true);
+      }
+    }, 250);
+  }
+
+  function stopRecording(send) {
+    const r = rec;
+    if (!r) return;
+    rec = null;
+    clearInterval(r.timer);
+    r.elapsed = Date.now() - r.startedAt;
+    r.send = !!send && r.elapsed >= 800;
+    if (send && !r.send) toast("Thoda lamba bolo, phir bhejo");
+    recBar.style.display = "none";
+    inputWrap.style.display = "flex";
+    sendBtn.textContent = box.value.trim() === "" ? "🎤" : "➤";
+    if (r.mr.state !== "inactive") {
+      try { r.mr.stop(); } catch (e) { finishRecording(r); }
+    } else {
+      finishRecording(r);
+    }
+  }
+
+  async function finishRecording(r) {
+    r.stream.getTracks().forEach(function (t) { t.stop(); });
+    if (!r.send) return;
+    let data = "";
+    try {
+      data = await blobToDataURL(new Blob(r.chunks, { type: r.mime }));
+    } catch (e) {
+      toast("Voice save nahi hui");
+      return;
+    }
+    if (r.chunks.length === 0 || data.length > 590000) {
+      toast("Voice bahut badi hai");
+      return;
+    }
+    if (chat.style.display === "none" || r.key !== chatKey() || myUid === "") {
+      toast("Chat badal gayi, voice nahi bheji");
+      return;
+    }
+    const extra = { audio: data, dur: Math.max(1, Math.round(r.elapsed / 1000)) };
+    if (replyingTo) extra.replyTo = replyingTo;
+    clearReply();
+    await postMessage("🎤 Voice message", extra);
+  }
+
+  function resetVoice() {
+    stopRecording(false);
+    stopPlayer();
   }
 
   function loadImg(file) {
@@ -1257,7 +1494,12 @@
   });
   document.getElementById("replyClose").addEventListener("click", clearReply);
 
-  sendBtn.addEventListener("click", send);
+  sendBtn.addEventListener("click", function () {
+    if (rec) { stopRecording(true); return; }
+    if (box.value.trim() === "") { startRecording(); return; }
+    send();
+  });
+  document.getElementById("recCancel").addEventListener("click", function () { stopRecording(false); });
   box.addEventListener("keydown", function (e) {
     if (e.key === "Enter") send();
   });
@@ -1273,6 +1515,10 @@
   });
 
   document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" && rec) {
+      stopRecording(false);
+      toast("Record band ho gayi");
+    }
     beat(document.visibilityState === "visible");
   });
 
@@ -1376,6 +1622,7 @@
       clearReply();
       closeSheet();
       closePreview();
+      resetVoice();
       viewer.style.display = "none";
       hidden = {};
       closeMenu();
