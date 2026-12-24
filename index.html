@@ -100,6 +100,17 @@
   #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: white; border-radius: 16px 16px 0 0; display: none; padding: 8px 0 18px; }
   #sheet div { padding: 16px 24px; font-size: 17px; color: #111b21; }
   #sheet div:active { background: #f0f2f5; }
+  .msgimg { display: block; border-radius: 6px; margin-bottom: 4px; cursor: pointer; max-width: 100%; background: #dfe5e7; }
+  .msg.imgonly .meta { float: none; display: block; text-align: right; margin: 2px 0 0; }
+  #imgPreview, #viewer { position: fixed; inset: 0; background: #0b141a; z-index: 45; display: none; flex-direction: column; }
+  .pvtop { padding: 12px 16px; color: white; font-size: 24px; }
+  .pvbody { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+  .pvbody img, #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+  #viewer { align-items: center; justify-content: center; }
+  #viewerClose { position: absolute; top: 12px; left: 16px; color: white; font-size: 26px; padding: 6px 10px; z-index: 2; }
+  .pvbar { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1f2c34; }
+  .pvbar input { flex: 1; min-width: 0; border: none; outline: none; background: #2a3942; color: white; border-radius: 22px; padding: 12px 16px; font-size: 16px; }
+  #pvSend { width: 48px; height: 48px; border: none; border-radius: 50%; background: #00a884; color: white; font-size: 20px; }
   #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
 </style>
 </head>
@@ -145,7 +156,7 @@
       <div class="inputwrap">
         <span>😊</span>
         <input id="box" placeholder="Message">
-        <span>📎</span>
+        <span id="attachBtn">📎</span>
       </div>
       <button id="sendBtn">🎤</button>
     </footer>
@@ -185,6 +196,17 @@
     <div id="shDelMe">🙈 Sirf mere liye delete</div>
   </div>
   <div id="toast"></div>
+
+  <input type="file" id="fileInput" accept="image/*" style="display:none">
+  <div id="imgPreview">
+    <div class="pvtop"><span id="pvClose">✕</span></div>
+    <div class="pvbody"><img id="pvImg" alt=""></div>
+    <div class="pvbar">
+      <input id="pvCaption" placeholder="Caption likho (zaruri nahi)" maxlength="300">
+      <button id="pvSend">➤</button>
+    </div>
+  </div>
+  <div id="viewer"><span id="viewerClose">✕</span><img id="viewerImg" alt=""></div>
 
   <div id="menuBackdrop"></div>
   <div id="menu">
@@ -262,6 +284,14 @@
   const sheet = document.getElementById("sheet");
   const sheetBackdrop = document.getElementById("sheetBackdrop");
   const toastEl = document.getElementById("toast");
+  const attachBtn = document.getElementById("attachBtn");
+  const fileInput = document.getElementById("fileInput");
+  const imgPreview = document.getElementById("imgPreview");
+  const pvImg = document.getElementById("pvImg");
+  const pvCaption = document.getElementById("pvCaption");
+  const pvSend = document.getElementById("pvSend");
+  const viewer = document.getElementById("viewer");
+  const viewerImg = document.getElementById("viewerImg");
 
   let myName = "";
   let myUid = "";
@@ -284,6 +314,7 @@
   let deliveredSent = {};
   let myAbout = "";
   let replyingTo = null;
+  let pendingImg = null;
   let sheetMsg = null;
   let sheetOpenedAt = 0;
   let hidden = {};
@@ -384,7 +415,7 @@
     const last = allMessages[allMessages.length - 1];
     if (!last) return;
     const mine = last.uid === myUid;
-    const body = last.deleted ? "🚫 Message delete kiya gaya" : last.text;
+    const body = last.deleted ? "🚫 Message delete kiya gaya" : (last.image && last.text !== "📷 Photo" ? "📷 " + last.text : last.text);
     document.getElementById("lastMsg").textContent = (mine ? "Aap: " : last.name + ": ") + body;
     document.getElementById("lastTime").textContent = listTime(last.time);
   }
@@ -565,10 +596,10 @@
     if (!confirm("Ye message sabke liye delete karna hai?")) return;
     try {
       if (mode === "group") {
-        await updateDoc(doc(db, "messages", m.id), { deleted: true, text: "" });
+        await updateDoc(doc(db, "messages", m.id), { deleted: true, text: "", image: "" });
       } else {
         const batch = writeBatch(db);
-        batch.update(doc(db, "chats", privId, "messages", m.id), { deleted: true, text: "" });
+        batch.update(doc(db, "chats", privId, "messages", m.id), { deleted: true, text: "", image: "" });
         const lastMsg = privMessages[privMessages.length - 1];
         if (lastMsg && lastMsg.id === m.id) {
           batch.update(doc(db, "chats", privId), { lastText: "🚫 Message delete kiya gaya" });
@@ -703,6 +734,19 @@
         q.addEventListener("click", function () { scrollToMsg(m.replyTo.id); });
         div.appendChild(q);
       }
+      let photoOnly = false;
+      if (m.image && !m.deleted) {
+        const im = document.createElement("img");
+        im.className = "msgimg";
+        im.src = m.image;
+        const dw = Math.min(240, m.iw || 240);
+        im.style.width = dw + "px";
+        if (m.iw && m.ih) im.style.height = Math.round(dw * m.ih / m.iw) + "px";
+        im.addEventListener("click", function () { openViewer(m.image); });
+        div.appendChild(im);
+        photoOnly = m.text === "📷 Photo";
+        if (photoOnly) div.className += " imgonly";
+      }
       const txt = document.createElement("span");
       if (m.deleted) {
         txt.className = "deltext";
@@ -714,7 +758,7 @@
       meta.className = "meta";
       meta.textContent = formatTime(m.time);
       if (mine && !m.deleted) meta.appendChild(tickFor(m, cd));
-      div.appendChild(txt);
+      if (!photoOnly) div.appendChild(txt);
       div.appendChild(meta);
       attachPress(div, m);
       if (m.id) msgEls[m.id] = div;
@@ -1043,13 +1087,7 @@
     home.style.display = "flex";
   });
 
-  async function send() {
-    const text = box.value.trim();
-    if (text === "" || myUid === "") return;
-    box.value = "";
-    sendBtn.textContent = "🎤";
-    const extra = replyingTo ? { replyTo: replyingTo } : {};
-    clearReply();
+  async function postMessage(text, extra) {
     stickBottom = true;
     try {
       if (mode === "group") {
@@ -1060,6 +1098,7 @@
           time: serverTimestamp()
         }, extra));
       } else {
+        const preview = extra.image ? (text === "📷 Photo" ? text : "📷 " + text) : text;
         const batch = writeBatch(db);
         batch.set(doc(collection(db, "chats", privId, "messages")), Object.assign({
           text: text,
@@ -1068,7 +1107,7 @@
           time: serverTimestamp()
         }, extra));
         batch.update(doc(db, "chats", privId), {
-          lastText: text.slice(0, 200),
+          lastText: preview.slice(0, 200),
           lastUid: myUid,
           lastName: myName,
           lastTime: serverTimestamp(),
@@ -1081,6 +1120,123 @@
       alert("Message nahi gaya. Internet check karo.");
     }
   }
+
+  async function send() {
+    const text = box.value.trim();
+    if (text === "" || myUid === "") return;
+    box.value = "";
+    sendBtn.textContent = "🎤";
+    const extra = replyingTo ? { replyTo: replyingTo } : {};
+    clearReply();
+    await postMessage(text, extra);
+  }
+
+  function loadImg(file) {
+    return new Promise(function (resolve, reject) {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = function () {
+        URL.revokeObjectURL(url);
+        resolve(img);
+      };
+      img.onerror = function () {
+        URL.revokeObjectURL(url);
+        reject(new Error("image load"));
+      };
+      img.src = url;
+    });
+  }
+
+  async function compressImage(file) {
+    const img = await loadImg(file);
+    let maxSide = 900;
+    let quality = 0.65;
+    let out = null;
+    for (let i = 0; i < 4; i++) {
+      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
+      const w = Math.max(1, Math.round(img.naturalWidth * scale));
+      const h = Math.max(1, Math.round(img.naturalHeight * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, 0, 0, w, h);
+      out = { data: canvas.toDataURL("image/jpeg", quality), w: w, h: h };
+      if (out.data.length < 350000) return out;
+      maxSide = Math.round(maxSide * 0.8);
+      quality = Math.max(0.4, quality - 0.08);
+    }
+    if (out.data.length > 590000) throw new Error("too big");
+    return out;
+  }
+
+  function openPreview() {
+    pvImg.src = pendingImg.data;
+    pvCaption.value = "";
+    imgPreview.style.display = "flex";
+  }
+
+  function closePreview() {
+    imgPreview.style.display = "none";
+    pvImg.src = "";
+    pendingImg = null;
+  }
+
+  function openViewer(src) {
+    viewerImg.src = src;
+    viewer.style.display = "flex";
+  }
+
+  async function sendImage() {
+    if (!pendingImg || myUid === "") return;
+    const img = pendingImg;
+    const text = pvCaption.value.trim() || "📷 Photo";
+    closePreview();
+    const extra = { image: img.data, iw: img.w, ih: img.h };
+    if (replyingTo) extra.replyTo = replyingTo;
+    clearReply();
+    await postMessage(text, extra);
+  }
+
+  attachBtn.addEventListener("click", function () {
+    if (myUid !== "") fileInput.click();
+  });
+
+  fileInput.addEventListener("change", async function () {
+    const f = fileInput.files && fileInput.files[0];
+    fileInput.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type)) {
+      toast("Sirf photo chuno");
+      return;
+    }
+    toast("Photo taiyaar ho rahi hai...");
+    try {
+      pendingImg = await compressImage(f);
+      openPreview();
+    } catch (e) {
+      console.log(e);
+      toast("Ye photo nahi khuli. Dusri try karo.");
+    }
+  });
+
+  pvSend.addEventListener("click", sendImage);
+  document.getElementById("pvClose").addEventListener("click", closePreview);
+  pvCaption.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") sendImage();
+  });
+  document.getElementById("viewerClose").addEventListener("click", function () {
+    viewer.style.display = "none";
+    viewerImg.src = "";
+  });
+  viewer.addEventListener("click", function (e) {
+    if (e.target === viewer) {
+      viewer.style.display = "none";
+      viewerImg.src = "";
+    }
+  });
 
   function sheetAction(fn) {
     return function () {
@@ -1219,6 +1375,8 @@
       myAbout = "";
       clearReply();
       closeSheet();
+      closePreview();
+      viewer.style.display = "none";
       hidden = {};
       closeMenu();
       profile.style.display = "none";
