@@ -156,6 +156,10 @@
   .admintag { font-size: 12px; color: #1fa855; border: 1px solid #1fa855; border-radius: 6px; padding: 1px 6px; flex: none; }
   .gx { font-size: 20px; color: #d93025; padding: 6px 10px; flex: none; }
   .gileave { color: #d93025; font-size: 17px; padding: 18px 20px; border-top: 8px solid #f0f2f5; margin-top: 8px; }
+  .dpwrap { position: relative; width: 100px; margin: 10px auto 16px; }
+  .dpwrap .bigav { margin: 0; }
+  #profCam { position: absolute; right: -4px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; background: #008069; color: white; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
+  #profRemove { display: none; text-align: center; color: #d93025; font-size: 15px; padding: 4px; }
   #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
 </style>
 </head>
@@ -270,7 +274,12 @@
       <div class="title"><b>Profile</b></div>
     </header>
     <div class="profbody">
-      <div class="avatar letter bigav" id="profAvatar">?</div>
+      <div class="dpwrap">
+        <div class="avatar letter bigav" id="profAvatar">?</div>
+        <span id="profCam">📷</span>
+      </div>
+      <div id="profRemove">Photo hatao</div>
+      <input type="file" id="dpInput" accept="image/*" style="display:none">
       <label>Naam</label>
       <input id="profName" maxlength="30" placeholder="Aapka naam">
       <label>About</label>
@@ -435,6 +444,7 @@
   let privCount = 0;
   let deliveredSent = {};
   let myAbout = "";
+  let myPhoto = "";
   let replyingTo = null;
   let pendingImg = null;
   let sheetMsg = null;
@@ -454,6 +464,26 @@
     let h = 0;
     for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) % colors.length;
     return colors[h];
+  }
+
+  function photoOf(uid) {
+    if (uid === myUid) return myPhoto;
+    const u = allUsers.find(function (x) { return x.uid === uid; });
+    return (u && u.photo) || "";
+  }
+
+  function setAvatar(el, uid, name) {
+    el.style.background = colorFor(uid);
+    const ph = photoOf(uid);
+    if (ph) {
+      el.style.backgroundImage = 'url("' + ph + '")';
+      el.style.backgroundSize = "cover";
+      el.style.backgroundPosition = "center";
+      el.textContent = "";
+    } else {
+      el.style.backgroundImage = "";
+      el.textContent = (name || "?").charAt(0).toUpperCase();
+    }
   }
 
   async function saveProfile(uid, name) {
@@ -499,8 +529,7 @@
       row.className = "row";
       const av = document.createElement("div");
       av.className = "avatar letter";
-      av.style.background = colorFor(u.uid);
-      av.textContent = (u.name || "?").charAt(0).toUpperCase();
+      setAvatar(av, u.uid, u.name);
       const txt = document.createElement("div");
       txt.className = "rowtext";
       const top = document.createElement("div");
@@ -963,8 +992,7 @@
       chatSub.textContent = "sab dost";
     } else {
       chatAvatar.className = "avatar letter";
-      chatAvatar.style.background = colorFor(uid);
-      chatAvatar.textContent = (name || "?").charAt(0).toUpperCase();
+      setAvatar(chatAvatar, uid, name);
       chatTitle.textContent = name;
       chatSub.textContent = "";
     }
@@ -987,8 +1015,12 @@
       row.className = "row privrow";
       const av = document.createElement("div");
       av.className = "avatar letter";
-      av.style.background = colorFor(otherUid);
-      av.textContent = isG ? "👥" : name.charAt(0).toUpperCase();
+      if (isG) {
+        av.style.background = colorFor(otherUid);
+        av.textContent = "👥";
+      } else {
+        setAvatar(av, otherUid, name);
+      }
       const txt = document.createElement("div");
       txt.className = "rowtext";
       const top = document.createElement("div");
@@ -1197,11 +1229,82 @@
 
   menuBackdrop.addEventListener("click", closeMenu);
 
+  function paintProfileAvatar() {
+    setAvatar(profAvatar, myUid, myName);
+    document.getElementById("profRemove").style.display = myPhoto ? "block" : "none";
+  }
+
+  async function makeDp(file) {
+    const img = await loadImg(file);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const side = Math.min(w, h);
+    const sx = Math.round((w - side) / 2);
+    const sy = Math.round((h - side) / 2);
+    const canvas = document.createElement("canvas");
+    canvas.width = 192;
+    canvas.height = 192;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, 192, 192);
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, 192, 192);
+    let q = 0.8;
+    let data = canvas.toDataURL("image/jpeg", q);
+    while (data.length > 40000 && q > 0.4) {
+      q = Math.round((q - 0.1) * 10) / 10;
+      data = canvas.toDataURL("image/jpeg", q);
+    }
+    if (data.length > 55000) throw new Error("too big");
+    return data;
+  }
+
+  async function saveDp(data) {
+    try {
+      await setDoc(doc(db, "users", myUid), { uid: myUid, photo: data }, { merge: true });
+    } catch (e) {
+      console.log(e);
+      toast("Photo save nahi hui. Internet check karo.");
+      return;
+    }
+    myPhoto = data;
+    paintProfileAvatar();
+    toast(data ? "Photo lag gayi ✓" : "Photo hat gayi");
+  }
+
+  function pickDp() {
+    if (myUid !== "") document.getElementById("dpInput").click();
+  }
+
+  profAvatar.addEventListener("click", pickDp);
+  document.getElementById("profCam").addEventListener("click", pickDp);
+  document.getElementById("profRemove").addEventListener("click", function () {
+    if (myPhoto) saveDp("");
+  });
+  document.getElementById("dpInput").addEventListener("change", async function () {
+    const inp = document.getElementById("dpInput");
+    const f = inp.files && inp.files[0];
+    inp.value = "";
+    if (!f) return;
+    if (!/^image\//.test(f.type)) {
+      toast("Sirf photo chuno");
+      return;
+    }
+    toast("Photo lag rahi hai...");
+    let data;
+    try {
+      data = await makeDp(f);
+    } catch (e) {
+      console.log(e);
+      toast("Ye photo nahi khuli. Dusri try karo.");
+      return;
+    }
+    await saveDp(data);
+  });
+
   function openProfile() {
     profName.value = myName;
     profAbout.value = myAbout;
-    profAvatar.textContent = (myName || "?").charAt(0).toUpperCase();
-    profAvatar.style.background = colorFor(myUid);
+    paintProfileAvatar();
     profEmail.textContent = (auth.currentUser && auth.currentUser.email) ? auth.currentUser.email : "";
     profMsg.textContent = "";
     home.style.display = "none";
@@ -1233,7 +1336,7 @@
       await setDoc(doc(db, "users", myUid), { uid: myUid, name: name, about: about }, { merge: true });
       myName = name;
       myAbout = about;
-      profAvatar.textContent = name.charAt(0).toUpperCase();
+      paintProfileAvatar();
       profMsg.style.color = "#008069";
       profMsg.textContent = "Save ho gaya ✓";
     } catch (e) {
@@ -1451,8 +1554,7 @@
       row.className = "row";
       const av = document.createElement("div");
       av.className = "avatar letter";
-      av.style.background = colorFor(u.uid);
-      av.textContent = (u.name || "?").charAt(0).toUpperCase();
+      setAvatar(av, u.uid, u.name);
       const txt = document.createElement("div");
       txt.className = "rowtext";
       const nm = document.createElement("b");
@@ -1618,9 +1720,8 @@
       row.className = "row";
       const av = document.createElement("div");
       av.className = "avatar letter";
-      av.style.background = colorFor(u);
       const nm = u === myUid ? "Aap" : nameOf(u, c);
-      av.textContent = nm.charAt(0).toUpperCase();
+      setAvatar(av, u, nm);
       const txt = document.createElement("div");
       txt.className = "rowtext";
       const b = document.createElement("b");
@@ -1792,7 +1893,15 @@
     toast("Aapne group chhod diya");
   }
 
-  chatAvatar.addEventListener("click", openGinfo);
+  chatAvatar.addEventListener("click", function () {
+    if (mode !== "private") return;
+    if (privIsGroup) {
+      openGinfo();
+    } else if (privOther !== "") {
+      const ph = photoOf(privOther);
+      if (ph) openViewer(ph);
+    }
+  });
   document.getElementById("chatTitleBox").addEventListener("click", openGinfo);
   document.getElementById("giBack").addEventListener("click", closeGinfo);
   document.getElementById("giEdit").addEventListener("click", function () {
@@ -2225,6 +2334,7 @@
         });
         const me = everyone.find(function (u) { return u.uid === myUid; });
         myAbout = (me && me.about) || "";
+        myPhoto = (me && me.photo) || "";
         allUsers = everyone.filter(function (u) {
           return u.uid && u.uid !== myUid;
         });
@@ -2233,6 +2343,10 @@
         });
         renderContacts();
         renderChatList();
+        if (profile.style.display === "flex") paintProfileAvatar();
+        if (mode === "private" && !privIsGroup && privOther !== "" && chat.style.display === "flex") {
+          setAvatar(chatAvatar, privOther, nameOf(privOther));
+        }
       }, function (err) {
         console.log(err);
         contactCount.textContent = "list nahi khuli";
@@ -2305,6 +2419,7 @@
       searchBox.value = "";
       contactSearch.value = "";
       myAbout = "";
+      myPhoto = "";
       clearReply();
       closeSheet();
       closePreview();
