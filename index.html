@@ -33,7 +33,7 @@ body.dark .row:active{background:#202c33}
 .rowdots{padding:6px 8px;font-size:20px;color:var(--sub);flex:none}
 .fab{position:fixed;right:16px;bottom:76px;width:56px;height:56px;border-radius:16px;background:#1fa855;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer;z-index:5}
 .tabs{display:flex;border-top:1px solid var(--line);background:var(--card)}
-.tab{flex:1;text-align:center;padding:8px 0;font-size:12px;color:var(--sub)}
+.tab{flex:1;text-align:center;padding:8px 0;font-size:12px;color:var(--sub);cursor:pointer}
 .tab span{display:block;font-size:22px}
 .tab.active{color:#008069;font-weight:bold}
 .back{font-size:22px;padding:6px 8px 6px 0;cursor:pointer}
@@ -208,9 +208,9 @@ body.dark .pitem:active{background:#202c33}
   </div>
   <div class="fab" id="fab">💬</div>
   <div class="tabs">
-    <div class="tab active"><span>💬</span>Chats</div>
-    <div class="tab"><span>⭕</span>Updates</div>
-    <div class="tab"><span>📞</span>Calls</div>
+    <div class="tab active" id="tabChats"><span>💬</span>Chats</div>
+    <div class="tab" id="tabUpdates"><span>⭕</span>Updates</div>
+    <div class="tab" id="tabCalls"><span>📞</span>Calls</div>
   </div>
 </div>
 
@@ -332,9 +332,9 @@ body.dark .pitem:active{background:#202c33}
   <div id="shDelMe">🙈 Sirf mere liye delete</div>
 </div>
 
-<div id="panelBg" onclick="if(event.target===this)closePanel()">
+<div id="panelBg">
   <div id="panel">
-    <div id="panelHdr"><span id="panelTitle"></span><span onclick="closePanel()">✕</span></div>
+    <div id="panelHdr"><span id="panelTitle"></span><span id="panelClose">✕</span></div>
     <div id="panelBody"></div>
   </div>
 </div>
@@ -423,7 +423,7 @@ function millis(t){return t?t.toMillis():0;}
 function formatTime(t){const d=t?t.toDate():new Date();return d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}).toLowerCase();}
 function listTime(t){const d=t?t.toDate():new Date();return d.toDateString()===new Date().toDateString()?formatTime(t):d.toLocaleDateString("en-IN");}
 function dayLabel(t){const d=new Date(millis(t));const td=new Date();const yd=new Date();yd.setDate(td.getDate()-1);if(d.toDateString()===td.toDateString())return"Today";if(d.toDateString()===yd.toDateString())return"Yesterday";return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}
-function toast(msg){toastEl.textContent=msg;toastEl.style.display="block";setTimeout(()=>toastEl.style.display="none",1800);}
+function toast(msg){toastEl.textContent=msg;toastEl.style.display="block";setTimeout(()=>toastEl.style.display="none",2000);}
 
 function openPanel(title,html){panelTitle.textContent=title;panelBody.innerHTML=html;panelBg.style.display="flex";}
 function closePanel(){panelBg.style.display="none";}
@@ -442,6 +442,11 @@ function loadTheme(){darkMode=localStorage.getItem("mc_dark")==="1";document.bod
 function applyWp(){if(darkMode){document.documentElement.style.removeProperty("--wp");}else{document.documentElement.style.setProperty("--wp",wpColor);}}
 
 function esc(s){return(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function highlightSafe(html,q){
+  if(!q)return html;
+  const rq=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+  return html.split(/(<[^>]+>)/g).map(p=>p.startsWith("<")?p:p.replace(new RegExp("("+rq+")","gi"),"<mark>$1</mark>")).join("");
+}
 function formatText(raw,q){
   let s=esc(raw||"");
   s=s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
@@ -450,11 +455,9 @@ function formatText(raw,q){
   s=s.replace(/~([^~\n]+)~/g,"<s>$1</s>");
   s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
   s=s.replace(/\n/g,"<br>");
-  if(q){const rq=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");s=s.replace(new RegExp("("+rq+")","gi"),"<mark>$1</mark>");}
-  return s;
+  return highlightSafe(s,q);
 }
 
-function saveAllFire(){}
 function saveProfile(uid,name){setDoc(doc(db,"users",uid),{uid,name,lastLogin:serverTimestamp()},{merge:true}).catch(e=>console.log(e));}
 
 function renderContacts(){
@@ -657,13 +660,21 @@ function setHeader(kind,name,uid,sub){
 }
 
 function chatKeyOf(c){return c.isGroup?"grp_"+c.id:"priv_"+((c.members||[]).find(u=>u!==myUid)||c.id);}
+function sortChatsList(){
+  chatsList.sort((a,b)=>{
+    const ka=chatKeyOf(a),kb=chatKeyOf(b);
+    const pa=prefs.pinned[ka]?1:0,pb=prefs.pinned[kb]?1:0;
+    if(pa!==pb)return pb-pa;
+    return millis(b.lastTime)-millis(a.lastTime);
+  });
+}
 function rowOptions(key,c,otherUid,name){
   const pin=!!prefs.pinned[key],arc=!!prefs.archived[key],mut=!!prefs.muted[key];
   openPanel(name,`
     <div class="pitem" onclick="togglePin('${key}')">📌 ${pin?"Unpin":"Pin"} chat</div>
     <div class="pitem" onclick="toggleMute('${key}')">🔇 ${mut?"Unmute":"Mute"} chat</div>
     <div class="pitem" onclick="toggleArchive('${key}')">📦 ${arc?"Unarchive":"Archive"} chat</div>
-    ${otherUid?`<div class="pitem" onclick="closePanel();openUserInfo('${otherUid}')">👤 Info</div>`:""}
+    ${otherUid?`<div class="pitem" onclick="goUserInfo('${otherUid}')">👤 Info</div>`:""}
   `);
 }
 window.togglePin=k=>{prefs.pinned[k]=!prefs.pinned[k];savePrefs();closePanel();renderChatList();};
@@ -671,6 +682,7 @@ window.toggleMute=k=>{prefs.muted[k]=!prefs.muted[k];savePrefs();closePanel();re
 window.toggleArchive=k=>{prefs.archived[k]=!prefs.archived[k];savePrefs();closePanel();renderChatList();};
 
 function renderChatList(){
+  sortChatsList();
   document.querySelectorAll(".privrow").forEach(el=>el.remove());
   const q=searchText.trim().toLowerCase();
   const groupShown=(q===""||"mera chat".indexOf(q)>=0)&&!prefs.archived["global"];
@@ -753,13 +765,22 @@ function openUserInfo(uid){
       <div class="avatar letter bigav" id="uiAv" style="margin:0 auto 10px">${(u.name||"?").charAt(0).toUpperCase()}</div>
       <div style="font-size:20px;font-weight:bold">${esc(u.name||"Naam nahi")}</div>
       <div style="color:var(--sub);font-size:14px;margin-top:4px">${esc(u.about||"Mera Chat par hai")}</div>
-      <button class="btn-primary" style="margin-top:14px;padding:10px 18px;background:#008069;color:#fff;border:none;border-radius:10px;font-size:15px" onclick="closePanel();openPrivate('${u.uid}','${esc(u.name||"Dost")}')">💬 Message</button>
+      <button style="margin-top:14px;padding:10px 18px;background:#008069;color:#fff;border:none;border-radius:10px;font-size:15px;cursor:pointer" onclick="goPrivate('${u.uid}')">💬 Message</button>
     </div>
   `);
   const el=$("uiAv");if(el)setAvatar(el,u.uid,u.name);
 }
-window.openUserInfo=openUserInfo;
-window.openPrivate=openPrivate;
+function goUserInfo(uid){closePanel();openUserInfo(uid);}
+function goPrivate(uid){closePanel();const u=allUsers.find(x=>x.uid===uid);openPrivate(uid,u?(u.name||"Dost"):"Dost");}
+function clearLocalChat(){
+  const all=mode==="group"?allMessages:privMessages;
+  all.forEach(m=>{if(m.id)hidden[m.id]=1;});
+  localStorage.setItem("hidden_"+myUid,JSON.stringify(hidden));
+  renderMessages();
+  toast("Chat clear ho gaya (sirf aapke liye)");
+}
+function openGroupInfo(){closePanel();openGinfo();}
+function leaveGroupFromMenu(){closePanel();leaveGroup();}
 
 // ---- AUTH ----
 function setMode(signup){
@@ -808,7 +829,7 @@ $("menuStarred").addEventListener("click",()=>{
   closeMenu();
   const arr=Object.values(stars).sort((a,b)=>(b.at||0)-(a.at||0));
   if(arr.length===0)return openPanel("Starred Messages",`<div class="emptynote">Koi starred message nahi hai. Message par long-press karke ⭐ Star dabao.</div>`);
-  openPanel("Starred Messages",arr.map(s=>`<div class="pitem" style="display:block"><b>${esc(s.name||"Dost")}</b><div style="margin-top:4px">${esc(s.text||"📷 Photo")}</div><small style="color:var(--sub)">${s.time||""}</small></div>`).join(""));
+  openPanel("Starred Messages",arr.map(s=>`<div class="pitem" style="display:block"><b>${esc(s.name||"Dost")}</b><div style="margin-top:4px">${esc(s.text||"📷 Photo")}</div><small style="color:var(--sub)">${esc(s.time||"")}</small></div>`).join(""));
 });
 
 $("menuArchived").addEventListener("click",()=>{
@@ -819,11 +840,17 @@ $("menuArchived").addEventListener("click",()=>{
   chatsList.forEach(c=>{const key=chatKeyOf(c);if(!prefs.archived[key])return;
     const isG=c.isGroup===true,otherUid=isG?c.id:(c.members||[]).find(u=>u!==myUid);
     const name=isG?(c.groupName||"Group"):nameOf(otherUid,c);
-    html+=`<div class="pitem" onclick="unarchiveOpen('${key}',${isG?"true":"false"},'${otherUid||""}','${esc(name)}')">📦 ${esc(name)}</div>`;
+    html+=`<div class="pitem" onclick="unarchiveOpen('${key}')">📦 ${esc(name)}</div>`;
   });
   openPanel("Archived Chats",html||`<div class="emptynote">Koi archived chat nahi.</div>`);
 });
-window.unarchiveOpen=(key,isG,uid,name)=>{delete prefs.archived[key];savePrefs();closePanel();renderChatList();if(isG){const c=rawChats.find(x=>chatKeyOf(x)===key);if(c)openGroupChat(c);}else if(uid)openPrivate(uid,name);};
+window.unarchiveOpen=key=>{
+  delete prefs.archived[key];savePrefs();closePanel();renderChatList();
+  const c=rawChats.find(x=>chatKeyOf(x)===key);
+  if(!c)return;
+  if(c.isGroup)openGroupChat(c);
+  else{const other=(c.members||[]).find(u=>u!==myUid);if(other)openPrivate(other,nameOf(other,c));}
+};
 
 function paintProfileAvatar(){setAvatar(profAvatar,myUid,myName);$("profRemove").style.display=myPhoto?"block":"none";}
 function loadImg(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);res(img);};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("img"));};img.src=url;});}
@@ -845,7 +872,7 @@ profAvatar.addEventListener("click",pickDp);$("profCam").addEventListener("click
 $("profRemove").addEventListener("click",()=>{if(myPhoto)saveDp("");});
 $("dpInput").addEventListener("change",async()=>{
   const inp=$("dpInput"),f=inp.files&&inp.files[0];inp.value="";if(!f)return;
-  if(!/^image\//.test(f.type))return toast("Sirf photo chuno");
+  if(f.type&&!/^image\//.test(f.type))return toast("Sirf photo chuno");
   toast("Photo lag rahi hai...");let data;
   try{data=await makeDp(f);}catch(e){toast("Ye photo nahi khuli. Dusri try karo.");return;}
   await saveDp(data);
@@ -874,7 +901,36 @@ $("menuLogout").addEventListener("click",async()=>{
 searchBox.addEventListener("input",()=>{searchText=searchBox.value;renderChatList();});
 contactSearch.addEventListener("input",renderContacts);
 $("groupRow").addEventListener("click",()=>{clearSearch();clearReply();stickBottom=true;mode="group";stopPrivate();setHeader("group");home.style.display="none";chat.style.display="flex";renderMessages();});
-$("backBtn").addEventListener("click",()=>{chat.style.display="none";home.style.display="flex";resetVoice();closeEmoji();stopPrivate();clearReply();closeSheet();csbar.style.display="none";csQuery="";});
+
+function closeOverlayForBack(){
+  if(menuEl.style.display==="block"){closeMenu();return true;}
+  if(viewer.style.display==="flex"){viewer.style.display="none";viewerImg.src="";return true;}
+  if(imgPreview.style.display==="flex"){closePreview();return true;}
+  if(panelBg.style.display==="flex"){closePanel();return true;}
+  if(sheet.style.display==="block"){closeSheet();return true;}
+  if(emojiPanel.style.display==="flex"){closeEmoji();return true;}
+  if(csbar.style.display==="flex"){csbar.style.display="none";csQuery="";csInput.value="";renderMessages();return true;}
+  if(replyingTo){clearReply();return true;}
+  return false;
+}
+function goHomeFromChat(){
+  chat.style.display="none";
+  home.style.display="flex";
+  resetVoice();
+  closeEmoji();
+  stopPrivate();
+  mode="group";privId="";privOther="";privIsGroup=false;privMembers=[];
+  clearReply();
+  closeSheet();
+  csbar.style.display="none";csQuery="";csInput.value="";
+  if(panelBg.style.display==="flex")closePanel();
+  if(viewer.style.display==="flex"){viewer.style.display="none";viewerImg.src="";}
+  if(imgPreview.style.display==="flex")closePreview();
+}
+$("backBtn").addEventListener("click",()=>{
+  if(closeOverlayForBack())return;
+  goHomeFromChat();
+});
 $("fab").addEventListener("click",()=>{home.style.display="none";contactSearch.value="";contacts.style.display="flex";renderContacts();});
 $("contactsBack").addEventListener("click",()=>{contacts.style.display="none";home.style.display="flex";});
 
@@ -886,28 +942,68 @@ $("chatSearchBtn").addEventListener("click",()=>{
 csInput.addEventListener("input",()=>{csQuery=csInput.value.trim();renderMessages();});
 $("csClose").addEventListener("click",()=>{csbar.style.display="none";csQuery="";csInput.value="";renderMessages();});
 
-// ---- ATTACH SHEET (Camera/Gallery/Location/Contact) ----
+// ---- CHAT MENU ----
+$("chatMenuBtn").addEventListener("click",()=>{
+  if(mode==="group"){
+    openPanel("Chat Menu",`
+      <div class="pitem" onclick="closePanel();toast('Global chat')">🌍 Global Chat</div>
+      <div class="pitem" onclick="closePanel();clearLocalChat()">🧹 Clear chat (sirf mere liye)</div>
+    `);
+    return;
+  }
+  if(privIsGroup){
+    openPanel("Group Menu",`
+      <div class="pitem" onclick="openGroupInfo()">👥 Group Info</div>
+      <div class="pitem" onclick="closePanel();clearLocalChat()">🧹 Clear chat (sirf mere liye)</div>
+      <div class="pitem" style="color:#d93025" onclick="leaveGroupFromMenu()">🚪 Group chhodo</div>
+    `);
+  }else{
+    openPanel("Chat Menu",`
+      <div class="pitem" onclick="goUserInfo('${privOther}')">👤 User Info</div>
+      <div class="pitem" onclick="closePanel();clearLocalChat()">🧹 Clear chat (sirf mere liye)</div>
+    `);
+  }
+});
+
+// ---- ATTACH / CAMERA / GALLERY / LOCATION / CONTACT ----
 attachBtn.addEventListener("click",()=>{
   if(myUid==="")return;
   openPanel("Share",`
-    <div class="pitem" onclick="closePanel();cameraInput.click()">📷 Camera</div>
-    <div class="pitem" onclick="closePanel();fileInput.click()">🖼️ Gallery</div>
-    <div class="pitem" onclick="closePanel();sendLocation()">📍 Location</div>
-    <div class="pitem" onclick="closePanel();sendContact()">👤 Contact</div>
+    <div class="pitem" id="piCamera">📷 Camera</div>
+    <div class="pitem" id="piGallery">🖼️ Gallery</div>
+    <div class="pitem" id="piLocation">📍 Location</div>
+    <div class="pitem" id="piContact">👤 Contact</div>
   `);
+  $("piCamera").addEventListener("click",()=>{closePanel();cameraInput.click();});
+  $("piGallery").addEventListener("click",()=>{closePanel();fileInput.click();});
+  $("piLocation").addEventListener("click",()=>{closePanel();sendLocation();});
+  $("piContact").addEventListener("click",()=>{closePanel();sendContact();});
 });
-window.sendLocation=()=>{
-  if(!navigator.geolocation)return toast("Location support nahi hai");
+function sendLocation(){
+  if(!navigator.geolocation)return toast("Is browser me location support nahi hai");
+  if(!window.isSecureContext)return toast("Location ke liye HTTPS link (GitHub Pages) use karo");
   toast("Location nikal rahi hai...");
   navigator.geolocation.getCurrentPosition(pos=>{
     const lat=pos.coords.latitude.toFixed(6),lng=pos.coords.longitude.toFixed(6);
     postMessage("📍 Location: "+lat+", "+lng+"\nhttps://maps.google.com/?q="+lat+","+lng,{});
-  },err=>toast("Location nahi mili"),{timeout:8000});
-};
-window.sendContact=()=>{
+  },err=>{
+    let m="Location nahi mili";
+    if(err.code===1)m="Location permission deny ho gayi. Browser/App me allow karo";
+    else if(err.code===2)m="GPS/Location off hai";
+    else if(err.code===3)m="Location timeout";
+    toast(m);
+  },{enableHighAccuracy:true,timeout:10000,maximumAge:60000});
+}
+function sendContact(){
   const em=(auth.currentUser&&auth.currentUser.email)||"";
   postMessage("👤 Contact: "+myName+"\nAbout: "+(myAbout||"-")+"\nEmail: "+em,{});
-};
+}
+
+// ---- TABS ----
+function setActiveTab(i){document.querySelectorAll(".tab").forEach((t,idx)=>t.classList.toggle("active",idx===i));}
+$("tabChats").addEventListener("click",()=>{setActiveTab(0);closePanel();});
+$("tabUpdates").addEventListener("click",()=>{setActiveTab(1);openPanel("Updates",`<div class="emptynote">Status / Updates feature jald aa raha hai 🚧</div>`);});
+$("tabCalls").addEventListener("click",()=>{setActiveTab(2);openPanel("Calls",`<div class="emptynote">Voice / Video Call feature jald aa raha hai 🚧</div>`);});
 
 // ---- EMOJI ----
 const EMOJI_TABS=[
@@ -1077,7 +1173,7 @@ async function postMessage(text,extra){
   try{
     if(mode==="group"){await addDoc(collection(db,"messages"),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));}
     else{
-      const preview=extra.image?(text==="📷 Photo"?text:"📷 "+text):text;
+      const preview=extra.image?(text==="📷 Photo"?text:"📷 "+text):(extra.audio?"🎤 Voice message":text);
       const batch=writeBatch(db);
       batch.set(doc(collection(db,"chats",privId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
       const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
@@ -1095,22 +1191,21 @@ async function send(){
 }
 
 // ---- FORWARD ----
-window.startForward=m=>{
+function startForward(m){
   closeSheet();forwardingMsg=m;
   let html="";
   if(chatsList.length===0)html+=`<div class="emptynote">Pehle kisi dost ya group se chat karo.</div>`;
   chatsList.forEach(c=>{
-    const isG=c.isGroup===true,otherUid=isG?c.id:(c.members||[]).find(u=>u!==myUid);
-    if(!otherUid)return;
+    const isG=c.isGroup===true,otherUid=isG?"":((c.members||[]).find(u=>u!==myUid)||"");
     const name=isG?(c.groupName||"Group"):nameOf(otherUid,c);
-    html+=`<div class="pitem" onclick="doForward('${c.id}',${isG},"${otherUid}")">${isG?"👥":"👤"} ${esc(name)}</div>`;
+    html+=`<div class="pitem" onclick="doForward('${c.id}',${isG},'${otherUid}')">${isG?"👥":"👤"} ${esc(name)}</div>`;
   });
   if(allUsers.length>0){
     html+=`<div class="sectionlabel">Dost</div>`;
     allUsers.forEach(u=>{html+=`<div class="pitem" onclick="doForward('${[myUid,u.uid].sort().join("_")}',false,'${u.uid}')">👤 ${esc(u.name||"Dost")}</div>`;});
   }
   openPanel("Forward to",html);
-};
+}
 window.doForward=async(chatId,isG,otherUid)=>{
   const m=forwardingMsg;if(!m)return;closePanel();
   const extra={};
@@ -1119,11 +1214,9 @@ window.doForward=async(chatId,isG,otherUid)=>{
   const text=m.deleted?"🚫 Deleted":(m.text||"");
   const preview=extra.image?(text==="📷 Photo"?text:"📷 "+text):(extra.audio?"🎤 Voice message":text);
   try{
-    if(isG||String(chatId).includes("_")===false){
-      // group chat id without underscore? use isG flag
-    }
     if(isG){
-      const members=(rawChats.find(c=>c.id===chatId)||{}).members||[];
+      const chat=rawChats.find(c=>c.id===chatId);
+      const members=(chat&&chat.members)||[];
       const batch=writeBatch(db);
       batch.set(doc(collection(db,"chats",chatId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
       const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
@@ -1131,9 +1224,13 @@ window.doForward=async(chatId,isG,otherUid)=>{
       batch.update(doc(db,"chats",chatId),upd);
       await batch.commit();
     }else{
+      const other=allUsers.find(u=>u.uid===otherUid);
+      const names={};names[myUid]=myName;names[otherUid]=other?(other.name||"Dost"):"Dost";
+      await setDoc(doc(db,"chats",chatId),{members:[myUid,otherUid].sort(),names},{merge:true});
       const batch=writeBatch(db);
       batch.set(doc(collection(db,"chats",chatId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
-      const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp(),["unread."+otherUid]:increment(1)};
+      const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      upd["unread."+otherUid]=increment(1);
       batch.update(doc(db,"chats",chatId),upd);
       await batch.commit();
     }
@@ -1215,7 +1312,7 @@ async function sendImage(){
 }
 async function processImageFile(f){
   if(!f)return;
-  if(!/^image\//.test(f.type))return toast("Sirf photo chuno");
+  if(f.type&&!/^image\//.test(f.type))return toast("Sirf photo chuno");
   toast("Photo taiyaar ho rahi hai...");
   try{pendingImg=await compressImage(f);openPreview();}catch(e){console.log(e);toast("Ye photo nahi khuli. Dusri try karo.");}
 }
@@ -1274,6 +1371,42 @@ document.addEventListener("visibilitychange",()=>{
 });
 setInterval(refreshSub,5000);
 
+// ---- BACK BUTTON / HISTORY ----
+function handleBackStep(){
+  if(closeOverlayForBack())return true;
+  if(ginfo.style.display==="flex"){closeGinfo();return true;}
+  if(newgroup.style.display==="flex"){$("ngBack").click();return true;}
+  if(profile.style.display==="flex"){profile.style.display="none";home.style.display="flex";return true;}
+  if(contacts.style.display==="flex"){contacts.style.display="none";home.style.display="flex";return true;}
+  if(chat.style.display==="flex"){goHomeFromChat();return true;}
+  return false;
+}
+try{
+  history.pushState({mc:true},"");
+  window.addEventListener("popstate",()=>{
+    const handled=handleBackStep();
+    if(handled){history.pushState({mc:true},"");}
+    else{toast("Exit karne ke liye phir back dabao");}
+  });
+}catch(e){console.log(e);}
+
+// ---- GLOBAL EXPOSE ----
+window.closePanel=closePanel;
+window.openPanel=openPanel;
+window.toast=toast;
+window.openPrivate=openPrivate;
+window.openUserInfo=openUserInfo;
+window.goUserInfo=goUserInfo;
+window.goPrivate=goPrivate;
+window.clearLocalChat=clearLocalChat;
+window.openGroupInfo=openGroupInfo;
+window.leaveGroupFromMenu=leaveGroupFromMenu;
+window.sendLocation=sendLocation;
+window.sendContact=sendContact;
+
+$("panelClose").addEventListener("click",closePanel);
+panelBg.addEventListener("click",e=>{if(e.target===panelBg)closePanel();});
+
 // ---- AUTH STATE ----
 onAuthStateChanged(auth,user=>{
   boot.style.display="none";
@@ -1296,12 +1429,7 @@ onAuthStateChanged(auth,user=>{
     unsubChats=onSnapshot(query(collection(db,"chats"),where("members","array-contains",myUid)),snapshot=>{
       rawChats=snapshot.docs.map(d=>{const data=d.data({serverTimestamps:"estimate"});data.id=d.id;return data;});
       chatsList=rawChats.filter(c=>c.lastText);
-      chatsList.sort((a,b)=>{
-        const ka=chatKeyOf(a),kb=chatKeyOf(b);
-        const pa=prefs.pinned[ka]?1:0,pb=prefs.pinned[kb]?1:0;
-        if(pa!==pb)return pb-pa;
-        return millis(b.lastTime)-millis(a.lastTime);
-      });
+      sortChatsList();
       chatsList.forEach(c=>{
         if(c.lastUid&&c.lastUid!==myUid&&c.lastTime){
           const lt=millis(c.lastTime),dt=c.delivered&&c.delivered[myUid]?millis(c.delivered[myUid]):0;
