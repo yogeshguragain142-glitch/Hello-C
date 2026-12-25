@@ -7,2460 +7,1329 @@
 <link rel="manifest" href="mera-manifest.json">
 <meta name="theme-color" content="#008069">
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: sans-serif; background: #efeae2; }
-  .screen { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
-  #home { background: white; }
-  #chat { display: none; }
-  header { background: #008069; color: white; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
-  .homehead { padding: 14px 16px; }
-  .homehead b { flex: 1; font-size: 22px; }
-  .homehead span { font-size: 20px; margin-left: 6px; padding: 4px 6px; }
-  .search { margin: 10px 16px; background: #f0f2f5; border-radius: 22px; padding: 10px 16px; color: #667781; font-size: 15px; display: flex; align-items: center; gap: 8px; }
-  .search input { flex: 1; min-width: 0; border: none; outline: none; background: transparent; font-size: 15px; color: #111b21; }
-  #chatlist { flex: 1; overflow-y: auto; }
-  .row { display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
-  .row:active { background: #f0f2f5; }
-  .rowtext { flex: 1; min-width: 0; }
-  .rowtop { display: flex; justify-content: space-between; align-items: baseline; }
-  .rowtop b { font-size: 17px; color: #111b21; }
-  .rowtop small { font-size: 12px; color: #667781; }
-  .preview { font-size: 14px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
-  .fab { position: fixed; right: 16px; bottom: 76px; width: 56px; height: 56px; border-radius: 16px; background: #1fa855; color: white; display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); }
-  .tabs { display: flex; border-top: 1px solid #e9edef; background: white; }
-  .tab { flex: 1; text-align: center; padding: 8px 0; font-size: 12px; color: #667781; }
-  .tab span { display: block; font-size: 22px; }
-  .tab.active { color: #008069; font-weight: bold; }
-  .back { font-size: 22px; padding: 6px 8px 6px 0; }
-  .avatar { width: 46px; height: 46px; border-radius: 50%; background: #cfd8dc; display: flex; align-items: center; justify-content: center; font-size: 22px; flex: none; }
-  .title { flex: 1; }
-  .title b { display: block; font-size: 17px; }
-  .title small { font-size: 12px; opacity: 0.85; }
-  .dots { font-size: 22px; }
-  #messages { flex: 1; overflow-y: auto; padding: 10px 8px; display: flex; flex-direction: column; gap: 4px; background-color: #efeae2; background-image: radial-gradient(rgba(0,0,0,0.05) 1px, transparent 1px); background-size: 18px 18px; }
-  .msg { max-width: 80%; padding: 6px 8px 4px 9px; border-radius: 8px; font-size: 16px; box-shadow: 0 1px 1px rgba(0,0,0,0.13); overflow-wrap: anywhere; }
-  .msg::after { content: ""; display: block; clear: both; }
-  .me { align-self: flex-end; background: #d9fdd3; border-top-right-radius: 0; }
-  .other { align-self: flex-start; background: white; border-top-left-radius: 0; }
-  .name { font-size: 13px; font-weight: bold; color: #1fa855; margin-bottom: 2px; }
-  .meta { float: right; margin: 8px 0 0 10px; font-size: 11px; color: #667781; }
-  footer { display: flex; align-items: center; gap: 6px; padding: 6px; background: #efeae2; }
-  .inputwrap { flex: 1; display: flex; align-items: center; gap: 8px; background: white; border-radius: 24px; padding: 4px 12px; }
-  .inputwrap input { flex: 1; border: none; outline: none; font-size: 16px; padding: 8px 0; background: transparent; }
-  .inputwrap span { font-size: 22px; }
-  #sendBtn { width: 46px; height: 46px; border: none; border-radius: 50%; background: #008069; color: white; font-size: 20px; }
-  #boot { position: fixed; inset: 0; z-index: 30; background: #008069; color: white; display: flex; align-items: center; justify-content: center; font-size: 26px; font-weight: bold; }
-  #auth { position: fixed; inset: 0; z-index: 20; background: #008069; display: none; align-items: center; justify-content: center; overflow-y: auto; }
-  .authbox { background: white; color: #111b21; border-radius: 16px; padding: 24px; width: 88%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; }
-  .authbox h2 { color: #008069; text-align: center; }
-  .authbox input { border: 1px solid #d1d7db; border-radius: 10px; padding: 12px; font-size: 16px; }
-  .authbox button { background: #008069; color: white; border: none; border-radius: 10px; padding: 13px; font-size: 16px; }
-  .authbox button:disabled { opacity: 0.6; }
-  #toggleMode { text-align: center; color: #008069; font-size: 14px; padding: 6px; }
-  #authError { color: #d93025; font-size: 14px; text-align: center; min-height: 18px; }
-  #contacts { display: none; background: white; }
-  #contactlist { flex: 1; overflow-y: auto; }
-  .sectionlabel { padding: 12px 16px 6px; font-size: 14px; color: #667781; }
-  .emptynote { padding: 24px 20px; text-align: center; color: #667781; font-size: 15px; line-height: 1.5; }
-  .letter { color: white; font-weight: bold; font-size: 20px; }
-  .rowbottom { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
-  .rowbottom .preview { flex: 1; min-width: 0; margin-top: 0; }
-  .badge { background: #1fa855; color: white; font-size: 12px; font-weight: bold; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 6px; display: flex; align-items: center; justify-content: center; }
-  .rowtop small.unread { color: #1fa855; font-weight: bold; }
-  .tick.read { color: #53bdeb; }
-  #menuBackdrop { position: fixed; inset: 0; z-index: 14; display: none; }
-  #menu { position: fixed; top: 52px; right: 10px; z-index: 15; background: white; color: #111b21; border-radius: 10px; box-shadow: 0 2px 12px rgba(0,0,0,0.3); display: none; min-width: 170px; overflow: hidden; }
-  #menu div { padding: 14px 20px; font-size: 16px; }
-  #menu div:active { background: #f0f2f5; }
-  #profile { display: none; background: white; }
-  .profbody { padding: 20px 24px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
-  .bigav { width: 100px; height: 100px; font-size: 44px; margin: 10px auto 16px; }
-  .profbody label { color: #008069; font-size: 14px; margin-top: 8px; }
-  .profbody input { border: none; border-bottom: 2px solid #d1d7db; padding: 10px 2px; font-size: 17px; outline: none; background: transparent; }
-  .profbody input:focus { border-bottom-color: #008069; }
-  .profemail { color: #667781; font-size: 14px; margin-top: 6px; }
-  #profMsg { min-height: 20px; font-size: 14px; text-align: center; color: #008069; }
-  #profSave { background: #008069; color: white; border: none; border-radius: 10px; padding: 13px; font-size: 16px; }
-  #profSave:disabled { opacity: 0.6; }
-  .msg { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; position: relative; touch-action: pan-y; }
-  #messages { overflow-x: hidden; }
-  .msg.swiping::before { content: "↩"; position: absolute; left: -38px; top: 50%; margin-top: -15px; width: 30px; height: 30px; line-height: 30px; text-align: center; border-radius: 50%; background: rgba(0,0,0,0.25); color: white; font-size: 18px; opacity: var(--p, 0); }
-  .quote { background: rgba(0,0,0,0.06); border-left: 4px solid #1fa855; border-radius: 6px; padding: 4px 8px; margin-bottom: 4px; cursor: pointer; }
-  .quote b { display: block; font-size: 12px; color: #1fa855; }
-  .quote span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 13px; color: #667781; }
-  .deltext { font-style: italic; color: #667781; }
-  .flash { animation: flash 1.2s; }
-  @keyframes flash { 0% { box-shadow: 0 0 0 4px rgba(31,168,85,0.8); } 100% { box-shadow: 0 1px 1px rgba(0,0,0,0.13); } }
-  #replyBar { display: none; align-items: center; gap: 10px; background: #f0f2f5; padding: 8px 14px; border-left: 4px solid #1fa855; }
-  .rbody { flex: 1; min-width: 0; }
-  .rbody b { display: block; font-size: 13px; color: #1fa855; }
-  .rbody span { display: block; font-size: 14px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #replyClose { font-size: 20px; color: #667781; padding: 4px 8px; }
-  #sheetBackdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 40; display: none; }
-  #sheet { position: fixed; left: 0; right: 0; bottom: 0; z-index: 41; background: white; border-radius: 16px 16px 0 0; display: none; padding: 8px 0 18px; }
-  #sheet div { padding: 16px 24px; font-size: 17px; color: #111b21; }
-  #sheet div:active { background: #f0f2f5; }
-  .msgimg { display: block; border-radius: 6px; margin-bottom: 4px; cursor: pointer; max-width: 100%; background: #dfe5e7; }
-  .msg.imgonly .meta { float: none; display: block; text-align: right; margin: 2px 0 0; }
-  #imgPreview, #viewer { position: fixed; inset: 0; background: #0b141a; z-index: 45; display: none; flex-direction: column; }
-  .pvtop { padding: 12px 16px; color: white; font-size: 24px; }
-  .pvbody { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-  .pvbody img, #viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
-  #viewer { align-items: center; justify-content: center; }
-  #viewerClose { position: absolute; top: 12px; left: 16px; color: white; font-size: 26px; padding: 6px 10px; z-index: 2; }
-  .pvbar { display: flex; align-items: center; gap: 8px; padding: 10px; background: #1f2c34; }
-  .pvbar input { flex: 1; min-width: 0; border: none; outline: none; background: #2a3942; color: white; border-radius: 22px; padding: 12px 16px; font-size: 16px; }
-  #pvSend { width: 48px; height: 48px; border: none; border-radius: 50%; background: #00a884; color: white; font-size: 20px; }
-  .voice { display: flex; align-items: center; gap: 8px; min-width: 210px; padding: 2px 0 0; }
-  .vplay { width: 38px; height: 38px; border: none; border-radius: 50%; background: #008069; color: white; font-size: 15px; flex: none; }
-  .vbar { flex: 1; height: 4px; background: rgba(0,0,0,0.15); border-radius: 2px; overflow: hidden; }
-  .vfill { height: 100%; width: 0; background: #008069; }
-  .vtime { font-size: 12px; color: #667781; min-width: 34px; text-align: right; font-variant-numeric: tabular-nums; }
-  .msg.voiceonly .meta { float: none; display: block; text-align: right; margin: 0; }
-  #recBar { display: none; flex: 1; min-width: 0; align-items: center; gap: 10px; background: white; border-radius: 24px; padding: 4px 12px; min-height: 46px; }
-  #recCancel { font-size: 22px; padding: 4px; }
-  .recdot { width: 10px; height: 10px; border-radius: 50%; background: #e53935; animation: recblink 1s infinite; flex: none; }
-  @keyframes recblink { 50% { opacity: 0.2; } }
-  #recTime { font-size: 17px; color: #111b21; font-variant-numeric: tabular-nums; }
-  #recHint { flex: 1; min-width: 0; font-size: 13px; color: #667781; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .title { min-width: 0; }
-  #chatSub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #newgroup { display: none; background: white; }
-  .ngname { margin: 12px 16px 0; }
-  .ngname input { width: 100%; border: none; border-bottom: 2px solid #008069; padding: 10px 2px; font-size: 17px; outline: none; background: transparent; }
-  #nglist { flex: 1; overflow-y: auto; padding-bottom: 100px; }
-  .chk { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #c4ccd0; display: flex; align-items: center; justify-content: center; color: white; font-size: 15px; flex: none; }
-  .chk.on { background: #1fa855; border-color: #1fa855; }
-  #ngCreate { bottom: 24px; }
-  #newGroupRow b { font-size: 17px; color: #111b21; }
-  #emojiPanel { display: none; height: 272px; flex-direction: column; background: #f0f2f5; border-top: 1px solid #dfe3e6; }
-  #emojiTabs { display: flex; align-items: center; background: white; border-bottom: 1px solid #e3e6e8; }
-  .etab { flex: 1; text-align: center; padding: 9px 0 6px; font-size: 20px; border-bottom: 3px solid transparent; }
-  .etab.on { border-bottom-color: #008069; }
-  #emojiBack { padding: 9px 14px 6px; font-size: 20px; color: #54656f; }
-  #emojiGrid { flex: 1; overflow-y: auto; display: flex; flex-wrap: wrap; align-content: flex-start; padding: 4px 6px 12px; user-select: none; -webkit-user-select: none; }
-  .emo { width: 12.5%; text-align: center; font-size: 26px; padding: 7px 0; border-radius: 8px; }
-  .emo:active { background: rgba(0,0,0,0.1); }
-  .emonote { width: 100%; text-align: center; color: #667781; font-size: 14px; padding: 30px 16px; }
-  .sysmsg { align-self: center; max-width: 86%; background: rgba(255,255,255,0.92); color: #54656f; font-size: 12.5px; text-align: center; padding: 5px 12px; border-radius: 8px; box-shadow: 0 1px 1px rgba(0,0,0,0.1); margin: 4px 0; overflow-wrap: anywhere; }
-  #ginfo { display: none; background: white; }
-  .gibody { flex: 1; overflow-y: auto; padding-bottom: 30px; }
-  .gibig { text-align: center; padding: 10px 16px 12px; border-bottom: 8px solid #f0f2f5; }
-  .gibig .bigav { margin-bottom: 10px; }
-  .giname { font-size: 22px; font-weight: bold; color: #111b21; overflow-wrap: anywhere; }
-  .gisub { font-size: 14px; color: #667781; margin-top: 4px; }
-  .gilink { color: #008069; font-size: 15px; padding: 10px; }
-  #giEditBox { display: none; align-items: center; gap: 6px; justify-content: center; margin-top: 8px; }
-  #giEditBox input { border: none; border-bottom: 2px solid #008069; font-size: 17px; padding: 6px 2px; outline: none; width: 62%; background: transparent; }
-  #giEditBox span { font-size: 22px; padding: 6px 10px; }
-  .admintag { font-size: 12px; color: #1fa855; border: 1px solid #1fa855; border-radius: 6px; padding: 1px 6px; flex: none; }
-  .gx { font-size: 20px; color: #d93025; padding: 6px 10px; flex: none; }
-  .gileave { color: #d93025; font-size: 17px; padding: 18px 20px; border-top: 8px solid #f0f2f5; margin-top: 8px; }
-  .dpwrap { position: relative; width: 100px; margin: 10px auto 16px; }
-  .dpwrap .bigav { margin: 0; }
-  #profCam { position: absolute; right: -4px; bottom: -2px; width: 36px; height: 36px; border-radius: 50%; background: #008069; color: white; display: flex; align-items: center; justify-content: center; font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.3); }
-  #profRemove { display: none; text-align: center; color: #d93025; font-size: 15px; padding: 4px; }
-  #toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%); background: rgba(17,27,33,0.92); color: white; padding: 10px 18px; border-radius: 20px; font-size: 14px; z-index: 50; display: none; }
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--bg:#efeae2;--card:#fff;--hdr:#008069;--txt:#111b21;--sub:#667781;--line:#e9edef;--me:#d9fdd3;--in:#fff;--wp:#efeae2}
+body.dark{--bg:#0b141a;--card:#111b21;--hdr:#1f2c34;--txt:#e9edef;--sub:#8696a0;--line:#222d34;--me:#005c4b;--in:#202c33;--wp:#0b141a}
+body{font-family:sans-serif;background:var(--bg);color:var(--txt);transition:background .2s}
+.screen{height:100vh;height:100dvh;display:flex;flex-direction:column}
+#home,#contacts,#profile,#newgroup,#ginfo{background:var(--card)}
+#chat{display:none}
+header{background:var(--hdr);color:#fff;padding:10px 12px;display:flex;align-items:center;gap:10px}
+.homehead{padding:14px 16px}
+.homehead b{flex:1;font-size:22px}
+.homehead span{font-size:20px;margin-left:6px;padding:4px 6px;cursor:pointer}
+.search{margin:10px 16px;background:#f0f2f5;border-radius:22px;padding:10px 16px;color:#667781;font-size:15px;display:flex;align-items:center;gap:8px}
+body.dark .search{background:#202c33}
+.search input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-size:15px;color:var(--txt)}
+#chatlist{flex:1;overflow-y:auto}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;cursor:pointer}
+.row:active{background:#f0f2f5}
+body.dark .row:active{background:#202c33}
+.rowtext{flex:1;min-width:0}
+.rowtop{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.rowtop b{font-size:17px;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rowtop small{font-size:12px;color:var(--sub);flex:none}
+.preview{font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.rowdots{padding:6px 8px;font-size:20px;color:var(--sub);flex:none}
+.fab{position:fixed;right:16px;bottom:76px;width:56px;height:56px;border-radius:16px;background:#1fa855;color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;box-shadow:0 2px 6px rgba(0,0,0,.3);cursor:pointer;z-index:5}
+.tabs{display:flex;border-top:1px solid var(--line);background:var(--card)}
+.tab{flex:1;text-align:center;padding:8px 0;font-size:12px;color:var(--sub)}
+.tab span{display:block;font-size:22px}
+.tab.active{color:#008069;font-weight:bold}
+.back{font-size:22px;padding:6px 8px 6px 0;cursor:pointer}
+.avatar{width:46px;height:46px;border-radius:50%;background:#cfd8dc;display:flex;align-items:center;justify-content:center;font-size:22px;flex:none;cursor:pointer}
+.title{flex:1;min-width:0}
+.title b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.title small{font-size:12px;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbtn{font-size:20px;padding:4px 6px;cursor:pointer}
+#messages{flex:1;overflow-y:auto;padding:10px 8px;display:flex;flex-direction:column;gap:4px;background-color:var(--wp);background-image:radial-gradient(rgba(0,0,0,.05) 1px,transparent 1px);background-size:18px 18px;position:relative}
+body.dark #messages{background-image:radial-gradient(rgba(255,255,255,.04) 1px,transparent 1px)}
+.msg{max-width:80%;padding:6px 8px 4px 9px;border-radius:8px;font-size:16px;box-shadow:0 1px 1px rgba(0,0,0,.13);overflow-wrap:anywhere;position:relative;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.msg::after{content:"";display:block;clear:both}
+.me{align-self:flex-end;background:var(--me);border-top-right-radius:0}
+.other{align-self:flex-start;background:var(--in);border-top-left-radius:0}
+.name{font-size:13px;font-weight:bold;color:#1fa855;margin-bottom:2px}
+.meta{float:right;margin:8px 0 0 10px;font-size:11px;color:var(--sub)}
+footer{display:flex;align-items:center;gap:6px;padding:6px;background:var(--bg)}
+.inputwrap{flex:1;display:flex;align-items:center;gap:8px;background:var(--card);border-radius:24px;padding:4px 12px}
+.inputwrap input{flex:1;border:none;outline:none;font-size:16px;padding:8px 0;background:transparent;color:var(--txt)}
+.inputwrap span{font-size:22px;cursor:pointer}
+#sendBtn{width:46px;height:46px;border:none;border-radius:50%;background:var(--hdr);color:#fff;font-size:20px;cursor:pointer}
+#boot{position:fixed;inset:0;z-index:30;background:#008069;color:#fff;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:bold}
+#auth{position:fixed;inset:0;z-index:20;background:#008069;display:none;align-items:center;justify-content:center;overflow-y:auto}
+.authbox{background:#fff;color:#111b21;border-radius:16px;padding:24px;width:88%;max-width:380px;display:flex;flex-direction:column;gap:12px}
+.authbox h2{color:#008069;text-align:center}
+.authbox input{border:1px solid #d1d7db;border-radius:10px;padding:12px;font-size:16px}
+.authbox button{background:#008069;color:#fff;border:none;border-radius:10px;padding:13px;font-size:16px}
+.authbox button:disabled{opacity:.6}
+#toggleMode{text-align:center;color:#008069;font-size:14px;padding:6px;cursor:pointer}
+#authError{color:#d93025;font-size:14px;text-align:center;min-height:18px}
+#contacts{display:none}
+#contactlist{flex:1;overflow-y:auto}
+.sectionlabel{padding:12px 16px 6px;font-size:14px;color:var(--sub)}
+.emptynote{padding:24px 20px;text-align:center;color:var(--sub);font-size:15px;line-height:1.5}
+.letter{color:#fff;font-weight:bold;font-size:20px}
+.rowbottom{display:flex;align-items:center;gap:8px;margin-top:2px}
+.rowbottom .preview{flex:1;min-width:0;margin-top:0}
+.badge{background:#1fa855;color:#fff;font-size:12px;font-weight:bold;min-width:20px;height:20px;border-radius:10px;padding:0 6px;display:flex;align-items:center;justify-content:center}
+.rowtop small.unread{color:#1fa855;font-weight:bold}
+.tick.read{color:#53bdeb}
+#menuBackdrop{position:fixed;inset:0;z-index:14;display:none}
+#menu{position:fixed;top:52px;right:10px;z-index:15;background:var(--card);color:var(--txt);border-radius:10px;box-shadow:0 2px 12px rgba(0,0,0,.3);display:none;min-width:200px;overflow:hidden}
+#menu div{padding:14px 20px;font-size:15px;cursor:pointer}
+#menu div:active{background:#f0f2f5}
+#profile{display:none}
+.profbody{padding:20px 24px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.bigav{width:100px;height:100px;font-size:44px;margin:10px auto 16px}
+.profbody label{color:#008069;font-size:14px;margin-top:8px}
+.profbody input{border:none;border-bottom:2px solid #d1d7db;padding:10px 2px;font-size:17px;outline:none;background:transparent;color:var(--txt)}
+.profemail{color:var(--sub);font-size:14px;margin-top:6px}
+#profMsg{min-height:20px;font-size:14px;text-align:center;color:#008069}
+#profSave{background:#008069;color:#fff;border:none;border-radius:10px;padding:13px;font-size:16px;cursor:pointer}
+.dpwrap{position:relative;width:100px;margin:10px auto 16px}
+.dpwrap .bigav{margin:0}
+#profCam{position:absolute;right:-4px;bottom:-2px;width:36px;height:36px;border-radius:50%;background:#008069;color:#fff;display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer}
+#profRemove{display:none;text-align:center;color:#d93025;font-size:15px;padding:4px;cursor:pointer}
+#emojiPanel{display:none;height:272px;flex-direction:column;background:#f0f2f5;border-top:1px solid #dfe3e6}
+body.dark #emojiPanel{background:#111b21}
+#emojiTabs{display:flex;align-items:center;background:var(--card);border-bottom:1px solid var(--line)}
+.etab{flex:1;text-align:center;padding:9px 0 6px;font-size:20px;border-bottom:3px solid transparent;cursor:pointer}
+.etab.on{border-bottom-color:#008069}
+#emojiBack{padding:9px 14px 6px;font-size:20px;color:#54656f;cursor:pointer}
+#emojiGrid{flex:1;overflow-y:auto;display:flex;flex-wrap:wrap;align-content:flex-start;padding:4px 6px 12px}
+.emo{width:12.5%;text-align:center;font-size:26px;padding:7px 0;border-radius:8px;cursor:pointer}
+.emo:active{background:rgba(0,0,0,.1)}
+.emonote{width:100%;text-align:center;color:var(--sub);font-size:14px;padding:30px 16px}
+.sysmsg{align-self:center;max-width:86%;background:rgba(255,255,255,.92);color:#54656f;font-size:12.5px;text-align:center;padding:5px 12px;border-radius:8px;box-shadow:0 1px 1px rgba(0,0,0,.1);margin:4px 0}
+body.dark .sysmsg{background:#182229;color:#8696a0}
+.datesep{align-self:center;background:rgba(255,255,255,.85);color:#54656f;font-size:12px;font-weight:bold;padding:4px 12px;border-radius:8px;margin:6px 0;box-shadow:0 1px 1px rgba(0,0,0,.1)}
+body.dark .datesep{background:#182229;color:#8696a0}
+.quote{background:rgba(0,0,0,.06);border-left:4px solid #1fa855;border-radius:6px;padding:4px 8px;margin-bottom:4px;cursor:pointer}
+body.dark .quote{background:rgba(255,255,255,.08)}
+.quote b{display:block;font-size:12px;color:#1fa855}
+.quote span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;color:var(--sub)}
+.deltext{font-style:italic;color:var(--sub)}
+.flash{animation:flash 1.2s}
+@keyframes flash{0%{box-shadow:0 0 0 4px rgba(31,168,85,.8)}100%{box-shadow:0 1px 1px rgba(0,0,0,.13)}}
+#replyBar{display:none;align-items:center;gap:10px;background:#f0f2f5;padding:8px 14px;border-left:4px solid #1fa855}
+body.dark #replyBar{background:#1f2c34}
+.rbody{flex:1;min-width:0}
+.rbody b{display:block;font-size:13px;color:#1fa855}
+.rbody span{display:block;font-size:14px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#replyClose{font-size:20px;color:var(--sub);padding:4px 8px;cursor:pointer}
+#sheetBackdrop{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:40;display:none}
+#sheet{position:fixed;left:0;right:0;bottom:0;z-index:41;background:var(--card);border-radius:16px 16px 0 0;display:none;padding:8px 0 18px}
+#sheet div{padding:16px 24px;font-size:17px;color:var(--txt);cursor:pointer}
+#sheet div:active{background:#f0f2f5}
+body.dark #sheet div:active{background:#202c33}
+.msgimg{display:block;border-radius:6px;margin-bottom:4px;cursor:pointer;max-width:100%;background:#dfe5e7}
+.msg.imgonly .meta{float:none;display:block;text-align:right;margin:2px 0 0}
+#imgPreview,#viewer{position:fixed;inset:0;background:#0b141a;z-index:45;display:none;flex-direction:column}
+.pvtop{padding:12px 16px;color:#fff;font-size:24px;cursor:pointer}
+.pvbody{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.pvbody img,#viewer img{max-width:100%;max-height:100%;object-fit:contain}
+#viewer{align-items:center;justify-content:center}
+#viewerClose{position:absolute;top:12px;left:16px;color:#fff;font-size:26px;padding:6px 10px;z-index:2;cursor:pointer}
+.pvbar{display:flex;align-items:center;gap:8px;padding:10px;background:#1f2c34}
+.pvbar input{flex:1;min-width:0;border:none;outline:none;background:#2a3942;color:#fff;border-radius:22px;padding:12px 16px;font-size:16px}
+#pvSend{width:48px;height:48px;border:none;border-radius:50%;background:#00a884;color:#fff;font-size:20px;cursor:pointer}
+.voice{display:flex;align-items:center;gap:8px;min-width:210px;padding:2px 0 0}
+.vplay{width:38px;height:38px;border:none;border-radius:50%;background:#008069;color:#fff;font-size:15px;flex:none;cursor:pointer}
+.vbar{flex:1;height:4px;background:rgba(0,0,0,.15);border-radius:2px;overflow:hidden}
+.vfill{height:100%;width:0;background:#008069}
+.vtime{font-size:12px;color:var(--sub);min-width:34px;text-align:right;font-variant-numeric:tabular-nums}
+.msg.voiceonly .meta{float:none;display:block;text-align:right;margin:0}
+#recBar{display:none;flex:1;min-width:0;align-items:center;gap:10px;background:var(--card);border-radius:24px;padding:4px 12px;min-height:46px}
+#recCancel{font-size:22px;padding:4px;cursor:pointer}
+.recdot{width:10px;height:10px;border-radius:50%;background:#e53935;animation:recblink 1s infinite;flex:none}
+@keyframes recblink{50%{opacity:.2}}
+#recTime{font-size:17px;color:var(--txt);font-variant-numeric:tabular-nums}
+#recHint{flex:1;min-width:0;font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#newgroup{display:none}
+.ngname{margin:12px 16px 0}
+.ngname input{width:100%;border:none;border-bottom:2px solid #008069;padding:10px 2px;font-size:17px;outline:none;background:transparent;color:var(--txt)}
+#nglist{flex:1;overflow-y:auto;padding-bottom:100px}
+.chk{width:26px;height:26px;border-radius:50%;border:2px solid #c4ccd0;display:flex;align-items:center;justify-content:center;color:#fff;font-size:15px;flex:none}
+.chk.on{background:#1fa855;border-color:#1fa855}
+#ginfo{display:none}
+.gibody{flex:1;overflow-y:auto;padding-bottom:30px}
+.gibig{text-align:center;padding:10px 16px 12px;border-bottom:8px solid #f0f2f5}
+body.dark .gibig{border-bottom-color:#111b21}
+.giname{font-size:22px;font-weight:bold;color:var(--txt);overflow-wrap:anywhere}
+.gisub{font-size:14px;color:var(--sub);margin-top:4px}
+.gilink{color:#008069;font-size:15px;padding:10px;cursor:pointer}
+#giEditBox{display:none;align-items:center;gap:6px;justify-content:center;margin-top:8px}
+#giEditBox input{border:none;border-bottom:2px solid #008069;font-size:17px;padding:6px 2px;outline:none;width:62%;background:transparent;color:var(--txt)}
+#giEditBox span{font-size:22px;padding:6px 10px;cursor:pointer}
+.admintag{font-size:12px;color:#1fa855;border:1px solid #1fa855;border-radius:6px;padding:1px 6px;flex:none}
+.gx{font-size:20px;color:#d93025;padding:6px 10px;flex:none;cursor:pointer}
+.gileave{color:#d93025;font-size:17px;padding:18px 20px;border-top:8px solid #f0f2f5;margin-top:8px;cursor:pointer}
+body.dark .gileave{border-top-color:#111b21}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:rgba(17,27,33,.92);color:#fff;padding:10px 18px;border-radius:20px;font-size:14px;z-index:60;display:none;max-width:90%;text-align:center}
+#jumpBtn{position:fixed;right:16px;bottom:86px;width:42px;height:42px;border-radius:50%;background:var(--card);color:var(--sub);border:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.25);display:none;align-items:center;justify-content:center;font-size:19px;z-index:6;cursor:pointer}
+#csbar{display:none;align-items:center;gap:8px;padding:6px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+#csbar input{flex:1;border:none;outline:none;background:#f0f2f5;border-radius:18px;padding:8px 14px;font-size:14px;color:var(--txt)}
+body.dark #csbar input{background:#202c33}
+#csCount{font-size:12px;color:var(--sub);white-space:nowrap}
+#csClose{font-size:20px;color:var(--sub);padding:4px;cursor:pointer}
+mark{background:#ffe082;color:#000;border-radius:2px}
+.msg a{color:#027eb5;text-decoration:underline}
+body.dark .msg a{color:#53bdeb}
+.msg code{background:rgba(0,0,0,.08);padding:1px 4px;border-radius:4px;font-size:14px}
+.pinicon,.muteicon{font-size:12px;color:var(--sub);margin-left:4px}
+#panelBg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;display:none;align-items:flex-end;justify-content:center}
+#panel{background:var(--card);color:var(--txt);width:100%;max-width:520px;max-height:82vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;overflow:hidden}
+#panelHdr{padding:14px 16px;font-weight:bold;font-size:17px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+#panelHdr span{cursor:pointer;font-size:20px;color:var(--sub)}
+#panelBody{overflow-y:auto;padding:8px 0 16px}
+.pitem{padding:14px 18px;font-size:16px;display:flex;align-items:center;gap:12px;cursor:pointer;border-bottom:1px solid var(--line)}
+.pitem:active{background:#f0f2f5}
+body.dark .pitem:active{background:#202c33}
+.wpdot{width:38px;height:38px;border-radius:50%;border:2px solid #ccc;display:inline-block;cursor:pointer;margin:6px}
 </style>
 </head>
 <body>
 
-  <div id="home" class="screen">
-    <header class="homehead">
-      <b>Mera Chat</b>
-      <span>📷</span>
-      <span id="menuBtn">⋮</span>
-    </header>
-    <div class="search"><span>🔍</span><input id="searchBox" placeholder="Search"></div>
-    <div id="chatlist">
-      <div class="row" id="groupRow">
-        <div class="avatar">👥</div>
-        <div class="rowtext">
-          <div class="rowtop"><b>Mera Chat</b><small id="lastTime"></small></div>
-          <div class="preview" id="lastMsg">Koi message nahi</div>
-        </div>
+<div id="home" class="screen">
+  <header class="homehead">
+    <b>Mera Chat</b>
+    <span id="themeBtn">🌙</span>
+    <span id="menuBtn">⋮</span>
+  </header>
+  <div class="search"><span>🔍</span><input id="searchBox" placeholder="Search"></div>
+  <div id="chatlist">
+    <div class="row" id="groupRow">
+      <div class="avatar">👥</div>
+      <div class="rowtext">
+        <div class="rowtop"><b>Mera Chat</b><small id="lastTime"></small></div>
+        <div class="preview" id="lastMsg">Koi message nahi</div>
       </div>
     </div>
-    <div class="fab" id="fab">💬</div>
-    <div class="tabs">
-      <div class="tab active"><span>💬</span>Chats</div>
-      <div class="tab"><span>⭕</span>Updates</div>
-      <div class="tab"><span>📞</span>Calls</div>
+  </div>
+  <div class="fab" id="fab">💬</div>
+  <div class="tabs">
+    <div class="tab active"><span>💬</span>Chats</div>
+    <div class="tab"><span>⭕</span>Updates</div>
+    <div class="tab"><span>📞</span>Calls</div>
+  </div>
+</div>
+
+<div id="chat" class="screen">
+  <header>
+    <span class="back" id="backBtn">←</span>
+    <div class="avatar" id="chatAvatar">👥</div>
+    <div class="title" id="chatTitleBox"><b id="chatTitle">Mera Chat</b><small id="chatSub">sab dost</small></div>
+    <span class="hbtn" id="chatSearchBtn">🔍</span>
+    <span class="hbtn" id="chatMenuBtn">⋮</span>
+  </header>
+  <div id="csbar">
+    <input id="csInput" placeholder="Chat me search karo">
+    <span id="csCount"></span>
+    <span id="csClose">✕</span>
+  </div>
+  <div id="messages"></div>
+  <div id="jumpBtn">⬇</div>
+  <div id="replyBar">
+    <div class="rbody"><b id="replyName"></b><span id="replyText"></span></div>
+    <span id="replyClose">✕</span>
+  </div>
+  <footer>
+    <div class="inputwrap" id="inputWrap">
+      <span id="emojiBtn">😊</span>
+      <input id="box" placeholder="Message">
+      <span id="attachBtn">📎</span>
     </div>
-  </div>
-
-  <div id="chat" class="screen">
-    <header>
-      <span class="back" id="backBtn">←</span>
-      <div class="avatar" id="chatAvatar">👥</div>
-      <div class="title" id="chatTitleBox"><b id="chatTitle">Mera Chat</b><small id="chatSub">sab dost</small></div>
-      <span class="dots">⋮</span>
-    </header>
-    <div id="messages"></div>
-    <div id="replyBar">
-      <div class="rbody"><b id="replyName"></b><span id="replyText"></span></div>
-      <span id="replyClose">✕</span>
+    <div id="recBar">
+      <span id="recCancel">🗑️</span>
+      <span class="recdot"></span>
+      <span id="recTime">0:00</span>
+      <span id="recHint">Bolo... bhejne ke liye ➤</span>
     </div>
-    <footer>
-      <div class="inputwrap" id="inputWrap">
-        <span id="emojiBtn">😊</span>
-        <input id="box" placeholder="Message">
-        <span id="attachBtn">📎</span>
-      </div>
-      <div id="recBar">
-        <span id="recCancel">🗑️</span>
-        <span class="recdot"></span>
-        <span id="recTime">0:00</span>
-        <span id="recHint">Bolo... bhejne ke liye ➤</span>
-      </div>
-      <button id="sendBtn">🎤</button>
-    </footer>
-    <div id="emojiPanel">
-      <div id="emojiTabs"></div>
-      <div id="emojiGrid"></div>
+    <button id="sendBtn">🎤</button>
+  </footer>
+  <div id="emojiPanel">
+    <div id="emojiTabs"></div>
+    <div id="emojiGrid"></div>
+  </div>
+</div>
+
+<div id="contacts" class="screen">
+  <header>
+    <span class="back" id="contactsBack">←</span>
+    <div class="title"><b>Naya chat</b><small id="contactCount">dost dhundh rahe hain...</small></div>
+  </header>
+  <div class="search"><span>🔍</span><input id="contactSearch" placeholder="Dost ka naam dhundho"></div>
+  <div class="row" id="newGroupRow">
+    <div class="avatar" style="background:#1fa855">👥</div>
+    <div class="rowtext"><b>Naya group</b></div>
+  </div>
+  <div id="contactlist"></div>
+</div>
+
+<div id="newgroup" class="screen">
+  <header>
+    <span class="back" id="ngBack">←</span>
+    <div class="title"><b id="ngTitle">Naya group</b><small id="ngCount">Members chuno</small></div>
+  </header>
+  <div class="ngname" id="ngNameBox"><input id="ngName" placeholder="Group ka naam" maxlength="40"></div>
+  <div class="search"><span>🔍</span><input id="ngSearch" placeholder="Dost dhundho"></div>
+  <div id="nglist"></div>
+  <div class="fab" id="ngCreate">✔</div>
+</div>
+
+<div id="ginfo" class="screen">
+  <header>
+    <span class="back" id="giBack">←</span>
+    <div class="title"><b>Group info</b></div>
+  </header>
+  <div class="gibody">
+    <div class="gibig">
+      <div class="avatar bigav" id="giAvatar">👥</div>
+      <div class="giname" id="giName"></div>
+      <div class="gisub" id="giSub"></div>
+      <div class="gilink" id="giEdit">✏️ Naam badlo</div>
+      <div id="giEditBox"><input id="giNameInput" maxlength="40"><span id="giNameSave">✔</span><span id="giNameCancel">✕</span></div>
     </div>
-  </div>
-
-  <div id="contacts" class="screen">
-    <header>
-      <span class="back" id="contactsBack">←</span>
-      <div class="title"><b>Naya chat</b><small id="contactCount">dost dhundh rahe hain...</small></div>
-    </header>
-    <div class="search"><span>🔍</span><input id="contactSearch" placeholder="Dost ka naam dhundho"></div>
-    <div class="row" id="newGroupRow">
-      <div class="avatar" style="background:#1fa855">👥</div>
-      <div class="rowtext"><b>Naya group</b></div>
+    <div class="sectionlabel" id="giCount"></div>
+    <div class="row" id="giAdd">
+      <div class="avatar" style="background:#1fa855">➕</div>
+      <div class="rowtext"><b style="font-size:17px">Member jodo</b></div>
     </div>
-    <div id="contactlist"></div>
+    <div id="giList"></div>
+    <div class="gileave" id="giLeave">🚪 Group chhodo</div>
   </div>
+</div>
 
-  <div id="newgroup" class="screen">
-    <header>
-      <span class="back" id="ngBack">←</span>
-      <div class="title"><b id="ngTitle">Naya group</b><small id="ngCount">Members chuno</small></div>
-    </header>
-    <div class="ngname" id="ngNameBox"><input id="ngName" placeholder="Group ka naam" maxlength="40"></div>
-    <div class="search"><span>🔍</span><input id="ngSearch" placeholder="Dost dhundho"></div>
-    <div id="nglist"></div>
-    <div class="fab" id="ngCreate">✔</div>
-  </div>
-
-  <div id="ginfo" class="screen">
-    <header>
-      <span class="back" id="giBack">←</span>
-      <div class="title"><b>Group info</b></div>
-    </header>
-    <div class="gibody">
-      <div class="gibig">
-        <div class="avatar bigav" id="giAvatar">👥</div>
-        <div class="giname" id="giName"></div>
-        <div class="gisub" id="giSub"></div>
-        <div class="gilink" id="giEdit">✏️ Naam badlo</div>
-        <div id="giEditBox"><input id="giNameInput" maxlength="40"><span id="giNameSave">✔</span><span id="giNameCancel">✕</span></div>
-      </div>
-      <div class="sectionlabel" id="giCount"></div>
-      <div class="row" id="giAdd">
-        <div class="avatar" style="background:#1fa855">➕</div>
-        <div class="rowtext"><b style="font-size:17px">Member jodo</b></div>
-      </div>
-      <div id="giList"></div>
-      <div class="gileave" id="giLeave">🚪 Group chhodo</div>
+<div id="profile" class="screen">
+  <header>
+    <span class="back" id="profileBack">←</span>
+    <div class="title"><b>Profile</b></div>
+  </header>
+  <div class="profbody">
+    <div class="dpwrap">
+      <div class="avatar letter bigav" id="profAvatar">?</div>
+      <span id="profCam">📷</span>
     </div>
+    <div id="profRemove">Photo hatao</div>
+    <input type="file" id="dpInput" accept="image/*" style="display:none">
+    <label>Naam</label>
+    <input id="profName" maxlength="30" placeholder="Aapka naam">
+    <label>About</label>
+    <input id="profAbout" maxlength="80" placeholder="Hey! Main Mera Chat use kar raha hoon">
+    <div class="profemail" id="profEmail"></div>
+    <div id="profMsg"></div>
+    <button id="profSave">Save karo</button>
   </div>
+</div>
 
-  <div id="profile" class="screen">
-    <header>
-      <span class="back" id="profileBack">←</span>
-      <div class="title"><b>Profile</b></div>
-    </header>
-    <div class="profbody">
-      <div class="dpwrap">
-        <div class="avatar letter bigav" id="profAvatar">?</div>
-        <span id="profCam">📷</span>
-      </div>
-      <div id="profRemove">Photo hatao</div>
-      <input type="file" id="dpInput" accept="image/*" style="display:none">
-      <label>Naam</label>
-      <input id="profName" maxlength="30" placeholder="Aapka naam">
-      <label>About</label>
-      <input id="profAbout" maxlength="80" placeholder="Hey! Main Mera Chat use kar raha hoon">
-      <div class="profemail" id="profEmail"></div>
-      <div id="profMsg"></div>
-      <button id="profSave">Save karo</button>
-    </div>
+<div id="sheetBackdrop"></div>
+<div id="sheet">
+  <div id="shReply">↩️ Reply</div>
+  <div id="shCopy">📋 Copy</div>
+  <div id="shStar">⭐ Star</div>
+  <div id="shForward">↪️ Forward</div>
+  <div id="shDelAll">🗑️ Sabke liye delete</div>
+  <div id="shDelMe">🙈 Sirf mere liye delete</div>
+</div>
+
+<div id="panelBg" onclick="if(event.target===this)closePanel()">
+  <div id="panel">
+    <div id="panelHdr"><span id="panelTitle"></span><span onclick="closePanel()">✕</span></div>
+    <div id="panelBody"></div>
   </div>
+</div>
 
-  <div id="sheetBackdrop"></div>
-  <div id="sheet">
-    <div id="shReply">↩️ Reply</div>
-    <div id="shCopy">📋 Copy</div>
-    <div id="shDelAll">🗑️ Sabke liye delete</div>
-    <div id="shDelMe">🙈 Sirf mere liye delete</div>
+<div id="toast"></div>
+<input type="file" id="fileInput" accept="image/*" style="display:none">
+<input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none">
+
+<div id="imgPreview">
+  <div class="pvtop"><span id="pvClose">✕</span></div>
+  <div class="pvbody"><img id="pvImg" alt=""></div>
+  <div class="pvbar">
+    <input id="pvCaption" placeholder="Caption likho (zaruri nahi)" maxlength="300">
+    <button id="pvSend">➤</button>
   </div>
-  <div id="toast"></div>
+</div>
+<div id="viewer"><span id="viewerClose">✕</span><img id="viewerImg" alt=""></div>
 
-  <input type="file" id="fileInput" accept="image/*" style="display:none">
-  <div id="imgPreview">
-    <div class="pvtop"><span id="pvClose">✕</span></div>
-    <div class="pvbody"><img id="pvImg" alt=""></div>
-    <div class="pvbar">
-      <input id="pvCaption" placeholder="Caption likho (zaruri nahi)" maxlength="300">
-      <button id="pvSend">➤</button>
-    </div>
+<div id="menuBackdrop"></div>
+<div id="menu">
+  <div id="menuProfile">👤 Profile</div>
+  <div id="menuTheme">🌙 Dark Mode</div>
+  <div id="menuStarred">⭐ Starred Messages</div>
+  <div id="menuArchived">📦 Archived Chats</div>
+  <div id="menuWall">🎨 Wallpaper</div>
+  <div id="menuLogout">🚪 Logout</div>
+</div>
+
+<div id="boot">Mera Chat</div>
+<div id="auth">
+  <div class="authbox">
+    <h2 id="authTitle">Login</h2>
+    <input id="nameInput" placeholder="Aapka naam" style="display:none">
+    <input id="emailInput" type="email" placeholder="Email" autocomplete="email">
+    <input id="passInput" type="password" placeholder="Password (kam se kam 6 akshar)" autocomplete="current-password">
+    <div id="authError"></div>
+    <button id="authBtn">Login</button>
+    <div id="toggleMode">Naya account banao</div>
   </div>
-  <div id="viewer"><span id="viewerClose">✕</span><img id="viewerImg" alt=""></div>
-
-  <div id="menuBackdrop"></div>
-  <div id="menu">
-    <div id="menuProfile">👤 Profile</div>
-    <div id="menuLogout">🚪 Logout</div>
-  </div>
-
-  <div id="boot">Mera Chat</div>
-
-  <div id="auth">
-    <div class="authbox">
-      <h2 id="authTitle">Login</h2>
-      <input id="nameInput" placeholder="Aapka naam" style="display:none">
-      <input id="emailInput" type="email" placeholder="Email" autocomplete="email">
-      <input id="passInput" type="password" placeholder="Password (kam se kam 6 akshar)" autocomplete="current-password">
-      <div id="authError"></div>
-      <button id="authBtn">Login</button>
-      <div id="toggleMode">Naya account banao</div>
-    </div>
-  </div>
+</div>
 
 <script type="module">
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
-  import { getFirestore, collection, addDoc, doc, setDoc, updateDoc, increment, writeBatch, query, where, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
-  import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-app.js";
+import { getFirestore, collection, addDoc, doc, setDoc, updateDoc, increment, writeBatch, query, where, orderBy, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-firestore.js";
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, updateProfile } from "https://www.gstatic.com/firebasejs/13.5.1/firebase-auth.js";
 
-  const firebaseConfig = {
-    apiKey: "AIzaSyAAi-ZuJKWTvJU1FK9Ucr5V-JKoeaEtIlY",
-    authDomain: "hello-c-c013a.firebaseapp.com",
-    projectId: "hello-c-c013a",
-    storageBucket: "hello-c-c013a.firebasestorage.app",
-    messagingSenderId: "854849336069",
-    appId: "1:854849336069:web:4bf51dcfbd3c63d9797d6c"
-  };
+const firebaseConfig = {
+  apiKey: "AIzaSyAAi-ZuJKWTvJU1FK9Ucr5V-JKoeaEtIlY",
+  authDomain: "hello-c-c013a.firebaseapp.com",
+  projectId: "hello-c-c013a",
+  storageBucket: "hello-c-c013a.firebasestorage.app",
+  messagingSenderId: "854849336069",
+  appId: "1:854849336069:web:4bf51dcfbd3c63d9797d6c"
+};
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const auth = getAuth(app);
 
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
-  const auth = getAuth(app);
+const $ = id => document.getElementById(id);
+const home=$("home"),chat=$("chat"),list=$("messages"),box=$("box"),sendBtn=$("sendBtn"),boot=$("boot"),authBox=$("auth");
+const authTitle=$("authTitle"),nameInput=$("nameInput"),emailInput=$("emailInput"),passInput=$("passInput"),authError=$("authError"),authBtn=$("authBtn"),toggleMode=$("toggleMode");
+const contacts=$("contacts"),contactList=$("contactlist"),contactCount=$("contactCount"),chatListEl=$("chatlist");
+const chatAvatar=$("chatAvatar"),chatTitle=$("chatTitle"),chatSub=$("chatSub"),searchBox=$("searchBox"),contactSearch=$("contactSearch");
+const menuEl=$("menu"),menuBackdrop=$("menuBackdrop"),profile=$("profile"),profAvatar=$("profAvatar"),profName=$("profName"),profAbout=$("profAbout"),profEmail=$("profEmail"),profMsg=$("profMsg"),profSave=$("profSave");
+const replyBar=$("replyBar"),replyName=$("replyName"),replyText=$("replyText"),sheet=$("sheet"),sheetBackdrop=$("sheetBackdrop"),toastEl=$("toast");
+const attachBtn=$("attachBtn"),fileInput=$("fileInput"),cameraInput=$("cameraInput"),imgPreview=$("imgPreview"),pvImg=$("pvImg"),pvCaption=$("pvCaption"),pvSend=$("pvSend"),viewer=$("viewer"),viewerImg=$("viewerImg");
+const recBar=$("recBar"),recTime=$("recTime"),inputWrap=$("inputWrap"),newgroup=$("newgroup"),ngName=$("ngName"),ngSearch=$("ngSearch"),ngList=$("nglist"),ngCount=$("ngCount");
+const emojiBtn=$("emojiBtn"),emojiPanel=$("emojiPanel"),emojiTabs=$("emojiTabs"),emojiGrid=$("emojiGrid"),ginfo=$("ginfo"),giList=$("giList"),giNameInput=$("giNameInput"),giEditBox=$("giEditBox");
+const jumpBtn=$("jumpBtn"),csbar=$("csbar"),csInput=$("csInput"),csCount=$("csCount"),panelBg=$("panelBg"),panelTitle=$("panelTitle"),panelBody=$("panelBody");
 
-  const home = document.getElementById("home");
-  const chat = document.getElementById("chat");
-  const list = document.getElementById("messages");
-  const box = document.getElementById("box");
-  const sendBtn = document.getElementById("sendBtn");
-  const boot = document.getElementById("boot");
-  const authBox = document.getElementById("auth");
-  const authTitle = document.getElementById("authTitle");
-  const nameInput = document.getElementById("nameInput");
-  const emailInput = document.getElementById("emailInput");
-  const passInput = document.getElementById("passInput");
-  const authError = document.getElementById("authError");
-  const authBtn = document.getElementById("authBtn");
-  const toggleMode = document.getElementById("toggleMode");
-  const contacts = document.getElementById("contacts");
-  const contactList = document.getElementById("contactlist");
-  const contactCount = document.getElementById("contactCount");
-  const chatListEl = document.getElementById("chatlist");
-  const chatAvatar = document.getElementById("chatAvatar");
-  const chatTitle = document.getElementById("chatTitle");
-  const chatSub = document.getElementById("chatSub");
-  const searchBox = document.getElementById("searchBox");
-  const contactSearch = document.getElementById("contactSearch");
-  const menuEl = document.getElementById("menu");
-  const menuBackdrop = document.getElementById("menuBackdrop");
-  const profile = document.getElementById("profile");
-  const profAvatar = document.getElementById("profAvatar");
-  const profName = document.getElementById("profName");
-  const profAbout = document.getElementById("profAbout");
-  const profEmail = document.getElementById("profEmail");
-  const profMsg = document.getElementById("profMsg");
-  const profSave = document.getElementById("profSave");
-  const replyBar = document.getElementById("replyBar");
-  const replyName = document.getElementById("replyName");
-  const replyText = document.getElementById("replyText");
-  const sheet = document.getElementById("sheet");
-  const sheetBackdrop = document.getElementById("sheetBackdrop");
-  const toastEl = document.getElementById("toast");
-  const attachBtn = document.getElementById("attachBtn");
-  const fileInput = document.getElementById("fileInput");
-  const imgPreview = document.getElementById("imgPreview");
-  const pvImg = document.getElementById("pvImg");
-  const pvCaption = document.getElementById("pvCaption");
-  const pvSend = document.getElementById("pvSend");
-  const viewer = document.getElementById("viewer");
-  const viewerImg = document.getElementById("viewerImg");
-  const recBar = document.getElementById("recBar");
-  const recTime = document.getElementById("recTime");
-  const inputWrap = document.getElementById("inputWrap");
-  const MAXSEC = 90;
-  let rec = null;
-  let recStarting = false;
-  let player = null;
-  let voiceUI = {};
-  const newgroup = document.getElementById("newgroup");
-  const ngName = document.getElementById("ngName");
-  const ngSearch = document.getElementById("ngSearch");
-  const ngList = document.getElementById("nglist");
-  const ngCount = document.getElementById("ngCount");
-  let privIsGroup = false;
-  let privMembers = [];
-  let ngSelected = {};
-  let ngCreating = false;
-  const emojiBtn = document.getElementById("emojiBtn");
-  const emojiPanel = document.getElementById("emojiPanel");
-  const emojiTabs = document.getElementById("emojiTabs");
-  const emojiGrid = document.getElementById("emojiGrid");
-  let emojiTab = 1;
-  const ginfo = document.getElementById("ginfo");
-  const giList = document.getElementById("giList");
-  const giNameInput = document.getElementById("giNameInput");
-  const giEditBox = document.getElementById("giEditBox");
-  let ngMode = "create";
-  let giEditing = false;
-  let leavingGroup = false;
+const MAXSEC=90;
+let rec=null,recStarting=false,player=null,voiceUI={};
+let privIsGroup=false,privMembers=[],ngSelected={},ngCreating=false,emojiTab=1,ngMode="create",giEditing=false,leavingGroup=false;
+let myName="",myUid="",allMessages=[],unsubscribe=null,unsubUsers=null,allUsers=[],signupName="",signupMode=false;
+let mode="group",privId="",privMessages=[],unsubPriv=null,chatsList=[],rawChats=[],unsubChats=null,privOther="",privFirst=true,privCount=0,deliveredSent={};
+let myAbout="",myPhoto="",replyingTo=null,pendingImg=null,sheetMsg=null,sheetOpenedAt=0,hidden={},msgEls={},stickBottom=true,searchText="";
+let beatTimer=null,unsubPresence=null,partnerPresence=null,lastTypingWrite=0;
+let prefs={pinned:{},archived:{},muted:{}},stars={},darkMode=false,wpColor="#efeae2";
+let csQuery="",forwardingMsg=null,unseenBelow=0;
 
-  let myName = "";
-  let myUid = "";
-  let allMessages = [];
-  let unsubscribe = null;
-  let unsubUsers = null;
-  let allUsers = [];
-  let signupName = "";
-  let signupMode = false;
-  let mode = "group";
-  let privId = "";
-  let privMessages = [];
-  let unsubPriv = null;
-  let chatsList = [];
-  let rawChats = [];
-  let unsubChats = null;
-  let privOther = "";
-  let privFirst = true;
-  let privCount = 0;
-  let deliveredSent = {};
-  let myAbout = "";
-  let myPhoto = "";
-  let replyingTo = null;
-  let pendingImg = null;
-  let sheetMsg = null;
-  let sheetOpenedAt = 0;
-  let hidden = {};
-  let msgEls = {};
-  let stickBottom = true;
-  let searchText = "";
-  let beatTimer = null;
-  let unsubPresence = null;
-  let partnerPresence = null;
-  let lastTypingWrite = 0;
+const colors=["#e57373","#ba68c8","#7986cb","#4fc3f7","#4db6ac","#81c784","#ffb74d","#a1887f"];
+function colorFor(uid){let h=0;for(let i=0;i<uid.length;i++)h=(h*31+uid.charCodeAt(i))%colors.length;return colors[h];}
+function photoOf(uid){if(uid===myUid)return myPhoto;const u=allUsers.find(x=>x.uid===uid);return(u&&u.photo)||"";}
+function setAvatar(el,uid,name){el.style.background=colorFor(uid);const ph=photoOf(uid);if(ph){el.style.backgroundImage='url("'+ph+'")';el.style.backgroundSize="cover";el.style.backgroundPosition="center";el.textContent="";}else{el.style.backgroundImage="";el.textContent=(name||"?").charAt(0).toUpperCase();}}
+function millis(t){return t?t.toMillis():0;}
+function formatTime(t){const d=t?t.toDate():new Date();return d.toLocaleTimeString("en-IN",{hour:"numeric",minute:"2-digit"}).toLowerCase();}
+function listTime(t){const d=t?t.toDate():new Date();return d.toDateString()===new Date().toDateString()?formatTime(t):d.toLocaleDateString("en-IN");}
+function dayLabel(t){const d=new Date(millis(t));const td=new Date();const yd=new Date();yd.setDate(td.getDate()-1);if(d.toDateString()===td.toDateString())return"Today";if(d.toDateString()===yd.toDateString())return"Yesterday";return d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});}
+function toast(msg){toastEl.textContent=msg;toastEl.style.display="block";setTimeout(()=>toastEl.style.display="none",1800);}
 
-  const colors = ["#e57373", "#ba68c8", "#7986cb", "#4fc3f7", "#4db6ac", "#81c784", "#ffb74d", "#a1887f"];
+function openPanel(title,html){panelTitle.textContent=title;panelBody.innerHTML=html;panelBg.style.display="flex";}
+function closePanel(){panelBg.style.display="none";}
 
-  function colorFor(uid) {
-    let h = 0;
-    for (let i = 0; i < uid.length; i++) h = (h * 31 + uid.charCodeAt(i)) % colors.length;
-    return colors[h];
-  }
+function loadPrefs(){
+  try{
+    prefs=JSON.parse(localStorage.getItem("prefs_"+myUid)||"{}");
+    if(!prefs.pinned)prefs.pinned={};if(!prefs.archived)prefs.archived={};if(!prefs.muted)prefs.muted={};
+    stars=JSON.parse(localStorage.getItem("stars_"+myUid)||"{}");
+    hidden=JSON.parse(localStorage.getItem("hidden_"+myUid)||"{}");
+  }catch(e){prefs={pinned:{},archived:{},muted:{}};stars={};hidden={};}
+}
+function savePrefs(){localStorage.setItem("prefs_"+myUid,JSON.stringify(prefs));}
+function saveStars(){localStorage.setItem("stars_"+myUid,JSON.stringify(stars));}
+function loadTheme(){darkMode=localStorage.getItem("mc_dark")==="1";document.body.classList.toggle("dark",darkMode);wpColor=localStorage.getItem("mc_wp")||"#efeae2";if(!darkMode)document.documentElement.style.setProperty("--wp",wpColor);}
+function applyWp(){if(darkMode){document.documentElement.style.removeProperty("--wp");}else{document.documentElement.style.setProperty("--wp",wpColor);}}
 
-  function photoOf(uid) {
-    if (uid === myUid) return myPhoto;
-    const u = allUsers.find(function (x) { return x.uid === uid; });
-    return (u && u.photo) || "";
-  }
+function esc(s){return(s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+function formatText(raw,q){
+  let s=esc(raw||"");
+  s=s.replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');
+  s=s.replace(/\*([^*\n]+)\*/g,"<b>$1</b>");
+  s=s.replace(/_([^_\n]+)_/g,"<i>$1</i>");
+  s=s.replace(/~([^~\n]+)~/g,"<s>$1</s>");
+  s=s.replace(/`([^`\n]+)`/g,"<code>$1</code>");
+  s=s.replace(/\n/g,"<br>");
+  if(q){const rq=q.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");s=s.replace(new RegExp("("+rq+")","gi"),"<mark>$1</mark>");}
+  return s;
+}
 
-  function setAvatar(el, uid, name) {
-    el.style.background = colorFor(uid);
-    const ph = photoOf(uid);
-    if (ph) {
-      el.style.backgroundImage = 'url("' + ph + '")';
-      el.style.backgroundSize = "cover";
-      el.style.backgroundPosition = "center";
-      el.textContent = "";
-    } else {
-      el.style.backgroundImage = "";
-      el.textContent = (name || "?").charAt(0).toUpperCase();
-    }
-  }
+function saveAllFire(){}
+function saveProfile(uid,name){setDoc(doc(db,"users",uid),{uid,name,lastLogin:serverTimestamp()},{merge:true}).catch(e=>console.log(e));}
 
-  async function saveProfile(uid, name) {
-    try {
-      await setDoc(doc(db, "users", uid), {
-        uid: uid,
-        name: name,
-        lastLogin: serverTimestamp()
-      }, { merge: true });
-    } catch (e) {
-      console.log("Profile save error", e);
-    }
-  }
-
-  function renderContacts() {
-    contactList.innerHTML = "";
-    if (allUsers.length === 0) {
-      contactCount.textContent = "koi dost nahi";
-      const note = document.createElement("div");
-      note.className = "emptynote";
-      note.textContent = "Abhi koi dost nahi mila. Dost se bolo app kholke ek baar login kare, phir yahaan dikhega.";
-      contactList.appendChild(note);
-      return;
-    }
-    contactCount.textContent = allUsers.length + " dost";
-    const q = contactSearch.value.trim().toLowerCase();
-    const shown = allUsers.filter(function (u) {
-      return q === "" || (u.name || "").toLowerCase().indexOf(q) >= 0;
-    });
-    if (shown.length === 0) {
-      const none = document.createElement("div");
-      none.className = "emptynote";
-      none.textContent = "Koi dost nahi mila.";
-      contactList.appendChild(none);
-      return;
-    }
-    const label = document.createElement("div");
-    label.className = "sectionlabel";
-    label.textContent = "Mera Chat par dost";
-    contactList.appendChild(label);
-    shown.forEach(function (u) {
-      const row = document.createElement("div");
-      row.className = "row";
-      const av = document.createElement("div");
-      av.className = "avatar letter";
-      setAvatar(av, u.uid, u.name);
-      const txt = document.createElement("div");
-      txt.className = "rowtext";
-      const top = document.createElement("div");
-      top.className = "rowtop";
-      const nm = document.createElement("b");
-      nm.textContent = u.name || "Naam nahi";
-      top.appendChild(nm);
-      const sub = document.createElement("div");
-      sub.className = "preview";
-      sub.textContent = u.about || "Mera Chat par hai";
-      txt.appendChild(top);
-      txt.appendChild(sub);
-      row.appendChild(av);
-      row.appendChild(txt);
-      row.addEventListener("click", function () {
-        openPrivate(u.uid, u.name || "Dost");
-      });
-      contactList.appendChild(row);
-    });
-  }
-
-  function formatTime(t) {
-    const d = t ? t.toDate() : new Date();
-    return d.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit" }).toLowerCase();
-  }
-
-  function listTime(t) {
-    const d = t ? t.toDate() : new Date();
-    if (d.toDateString() === new Date().toDateString()) return formatTime(t);
-    return d.toLocaleDateString("en-IN");
-  }
-
-  function updateRow() {
-    const last = allMessages[allMessages.length - 1];
-    if (!last) return;
-    const mine = last.uid === myUid;
-    const body = last.deleted ? "🚫 Message delete kiya gaya" : (last.image && last.text !== "📷 Photo" ? "📷 " + last.text : last.text);
-    document.getElementById("lastMsg").textContent = (mine ? "Aap: " : last.name + ": ") + body;
-    document.getElementById("lastTime").textContent = listTime(last.time);
-  }
-
-  function beat(online) {
-    if (!myUid) return;
-    setDoc(doc(db, "presence", myUid), {
-      online: online,
-      lastSeen: serverTimestamp()
-    }, { merge: true }).catch(function (e) { console.log(e); });
-  }
-
-  function startBeat() {
-    if (beatTimer) clearInterval(beatTimer);
-    beat(true);
-    beatTimer = setInterval(function () {
-      if (document.visibilityState === "visible") beat(true);
-    }, 60000);
-  }
-
-  function stopBeat() {
-    if (beatTimer) {
-      clearInterval(beatTimer);
-      beatTimer = null;
-    }
-  }
-
-  function lastSeenText(t) {
-    const d = t.toDate();
-    const today = new Date();
-    const yest = new Date();
-    yest.setDate(today.getDate() - 1);
-    const time = formatTime(t);
-    if (d.toDateString() === today.toDateString()) return "today at " + time;
-    if (d.toDateString() === yest.toDateString()) return "yesterday at " + time;
-    return d.toLocaleDateString("en-IN") + " at " + time;
-  }
-
-  function lastIncomingTime() {
-    for (let i = privMessages.length - 1; i >= 0; i--) {
-      if (privMessages[i].uid !== myUid) return millis(privMessages[i].time);
-    }
-    return 0;
-  }
-
-  function refreshSub() {
-    if (mode !== "private" || privIsGroup) return;
-    const p = partnerPresence;
-    const now = Date.now();
-    let txt = "";
-    if (p) {
-      const typingAt = p.typingAt ? millis(p.typingAt) : 0;
-      if (p.typingTo === myUid && typingAt && now - typingAt < 8000 && typingAt > lastIncomingTime()) {
-        txt = "typing...";
-      } else if (p.online === true && p.lastSeen && now - millis(p.lastSeen) < 120000) {
-        txt = "online";
-      } else if (p.lastSeen) {
-        txt = "last seen " + lastSeenText(p.lastSeen);
-      }
-    }
-    chatSub.textContent = txt;
-  }
-
-  function stopPrivate() {
-    if (unsubPriv) {
-      unsubPriv();
-      unsubPriv = null;
-    }
-    if (unsubPresence) {
-      unsubPresence();
-      unsubPresence = null;
-    }
-    partnerPresence = null;
-    privIsGroup = false;
-    privMembers = [];
-  }
-
-  function tickFor(m, cd) {
-    const span = document.createElement("span");
-    span.className = "tick";
-    span.textContent = " ✓";
-    if (mode !== "private" || !cd) return span;
-    const t = millis(m.time);
-    const others = privIsGroup ? privMembers.filter(function (u) { return u !== myUid; }) : [privOther];
-    if (!t || others.length === 0) return span;
-    let allRead = true;
-    let allDel = true;
-    others.forEach(function (u) {
-      const readAt = cd.lastRead && cd.lastRead[u] ? millis(cd.lastRead[u]) : 0;
-      const delAt = cd.delivered && cd.delivered[u] ? millis(cd.delivered[u]) : 0;
-      if (t > readAt) allRead = false;
-      if (t > Math.max(readAt, delAt)) allDel = false;
-    });
-    if (allRead) {
-      span.className = "tick read";
-      span.textContent = " ✓✓";
-    } else if (allDel) {
-      span.textContent = " ✓✓";
-    }
-    return span;
-  }
-
-  function markRead() {
-    const up = {};
-    up["unread." + myUid] = 0;
-    up["lastRead." + myUid] = serverTimestamp();
-    updateDoc(doc(db, "chats", privId), up).catch(function (e) { console.log(e); });
-  }
-
-  function toast(msg) {
-    toastEl.textContent = msg;
-    toastEl.style.display = "block";
-    setTimeout(function () { toastEl.style.display = "none"; }, 1800);
-  }
-
-  function loadHidden() {
-    try {
-      hidden = JSON.parse(localStorage.getItem("hidden_" + myUid) || "{}");
-    } catch (e) {
-      hidden = {};
-    }
-  }
-
-  function hideMsg(id) {
-    hidden[id] = 1;
-    try {
-      localStorage.setItem("hidden_" + myUid, JSON.stringify(hidden));
-    } catch (e) {
-      console.log(e);
-    }
-    renderMessages();
-  }
-
-  function scrollToMsg(id) {
-    const el = msgEls[id];
-    if (!el) {
-      toast("Original message nahi mila");
-      return;
-    }
-    if (el.scrollIntoView) el.scrollIntoView({ block: "center", behavior: "smooth" });
-    if (el.classList) {
-      el.classList.add("flash");
-      setTimeout(function () { el.classList.remove("flash"); }, 1300);
-    }
-  }
-
-  function startReply(m) {
-    const mine = m.uid === myUid;
-    replyingTo = {
-      id: m.id,
-      uid: m.uid || "",
-      name: mine ? myName : (m.name || "Dost"),
-      text: (m.text || "").slice(0, 100)
-    };
-    replyName.textContent = mine ? "Aap" : replyingTo.name;
-    replyText.textContent = replyingTo.text;
-    replyBar.style.display = "flex";
-    box.focus();
-  }
-
-  function clearReply() {
-    replyingTo = null;
-    replyBar.style.display = "none";
-  }
-
-  function copyText(t) {
-    function fallback() {
-      try {
-        const ta = document.createElement("textarea");
-        ta.value = t;
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand("copy");
-        ta.remove();
-        toast("Copy ho gaya");
-      } catch (e) {
-        toast("Copy nahi hua");
-      }
-    }
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(t).then(function () { toast("Copy ho gaya"); }, fallback);
-    } else {
-      fallback();
-    }
-  }
-
-  async function deleteForEveryone(m) {
-    if (!confirm("Ye message sabke liye delete karna hai?")) return;
-    try {
-      if (mode === "group") {
-        await updateDoc(doc(db, "messages", m.id), { deleted: true, text: "", image: "", audio: "" });
-      } else {
-        const batch = writeBatch(db);
-        batch.update(doc(db, "chats", privId, "messages", m.id), { deleted: true, text: "", image: "", audio: "" });
-        const lastMsg = privMessages[privMessages.length - 1];
-        if (lastMsg && lastMsg.id === m.id) {
-          batch.update(doc(db, "chats", privId), { lastText: "🚫 Message delete kiya gaya" });
-        }
-        await batch.commit();
-      }
-    } catch (e) {
-      console.log(e);
-      toast("Delete nahi hua. Internet check karo.");
-    }
-  }
-
-  function openSheet(m) {
-    sheetMsg = m;
-    sheetOpenedAt = Date.now();
-    const mine = m.uid === myUid;
-    document.getElementById("shReply").style.display = m.deleted ? "none" : "block";
-    document.getElementById("shCopy").style.display = (m.deleted || m.audio) ? "none" : "block";
-    document.getElementById("shDelAll").style.display = (mine && !m.deleted) ? "block" : "none";
-    sheetBackdrop.style.display = "block";
-    sheet.style.display = "block";
-  }
-
-  function closeSheet() {
-    sheet.style.display = "none";
-    sheetBackdrop.style.display = "none";
-  }
-
-  function attachPress(el, m) {
-    let timer = null;
-    let sx = 0;
-    let sy = 0;
-    let dir = "";
-    let dx = 0;
-    let crossed = false;
-    function cancelTimer() {
-      if (timer) {
-        clearTimeout(timer);
-        timer = null;
-      }
-    }
-    function resetSwipe() {
-      el.style.transition = "transform 0.15s";
-      el.style.transform = "";
-      if (el.classList) el.classList.remove("swiping");
-      dx = 0;
-      crossed = false;
-    }
-    el.addEventListener("touchstart", function (e) {
-      const t = e.touches[0];
-      sx = t.clientX;
-      sy = t.clientY;
-      dir = "";
-      dx = 0;
-      crossed = false;
-      el.style.transition = "";
-      cancelTimer();
-      timer = setTimeout(function () {
-        timer = null;
-        if (dir !== "h") openSheet(m);
-      }, 450);
-    }, { passive: true });
-    el.addEventListener("touchmove", function (e) {
-      const t = e.touches[0];
-      const mx = t.clientX - sx;
-      const my = t.clientY - sy;
-      if (dir === "" && (Math.abs(mx) > 10 || Math.abs(my) > 10)) {
-        cancelTimer();
-        dir = (mx > 0 && Math.abs(mx) > Math.abs(my) * 1.5 && !m.deleted) ? "h" : "v";
-        if (dir === "h" && el.classList) el.classList.add("swiping");
-      }
-      if (dir === "h") {
-        dx = Math.max(0, mx);
-        el.style.transform = "translateX(" + Math.min(dx, 80) + "px)";
-        if (el.style.setProperty) el.style.setProperty("--p", String(Math.min(dx / 60, 1)));
-        if (dx >= 60 && !crossed) {
-          crossed = true;
-          if (navigator.vibrate) {
-            try { navigator.vibrate(15); } catch (err) { console.log(err); }
-          }
-        }
-        if (dx < 60) crossed = false;
-      }
-    }, { passive: true });
-    el.addEventListener("touchend", function () {
-      cancelTimer();
-      if (dir === "h") {
-        const doReply = dx >= 60;
-        resetSwipe();
-        if (doReply) startReply(m);
-      }
-      dir = "";
-    });
-    el.addEventListener("touchcancel", function () {
-      cancelTimer();
-      if (dir === "h") resetSwipe();
-      dir = "";
-    });
-    el.addEventListener("contextmenu", function (e) {
-      e.preventDefault();
-      if (sheet.style.display !== "block") openSheet(m);
-    });
-  }
-
-  function renderMessages() {
-    const all = mode === "group" ? allMessages : privMessages;
-    const msgs = all.filter(function (m) { return !hidden[m.id]; });
-    const cd = mode === "private" ? rawChats.find(function (c) { return c.id === privId; }) : null;
-    const keepTop = list.scrollTop;
-    const nearBottom = stickBottom || (list.scrollHeight - list.scrollTop - list.clientHeight < 150);
-    list.innerHTML = "";
-    msgEls = {};
-    voiceUI = {};
-    msgs.forEach(function (m) {
-      if (m.system) {
-        const sd = document.createElement("div");
-        sd.className = "sysmsg";
-        sd.textContent = m.text;
-        list.appendChild(sd);
-        return;
-      }
-      const mine = m.uid === myUid;
-      const div = document.createElement("div");
-      div.className = "msg " + (mine ? "me" : "other");
-      if (!mine && (mode === "group" || privIsGroup)) {
-        const who = document.createElement("div");
-        who.className = "name";
-        who.textContent = m.name;
-        if (privIsGroup && mode === "private" && m.uid) who.style.color = colorFor(m.uid);
-        div.appendChild(who);
-      }
-      if (m.replyTo && !m.deleted) {
-        const q = document.createElement("div");
-        q.className = "quote";
-        const qn = document.createElement("b");
-        qn.textContent = m.replyTo.uid === myUid ? "Aap" : (m.replyTo.name || "Dost");
-        const qt = document.createElement("span");
-        qt.textContent = m.replyTo.text || "";
-        q.appendChild(qn);
-        q.appendChild(qt);
-        q.addEventListener("click", function () { scrollToMsg(m.replyTo.id); });
-        div.appendChild(q);
-      }
-      let photoOnly = false;
-      if (m.image && !m.deleted) {
-        const im = document.createElement("img");
-        im.className = "msgimg";
-        im.src = m.image;
-        const dw = Math.min(240, m.iw || 240);
-        im.style.width = dw + "px";
-        if (m.iw && m.ih) im.style.height = Math.round(dw * m.ih / m.iw) + "px";
-        im.addEventListener("click", function () { openViewer(m.image); });
-        div.appendChild(im);
-        photoOnly = m.text === "📷 Photo";
-        if (photoOnly) div.className += " imgonly";
-      }
-      let voiceOnly = false;
-      if (m.audio && !m.deleted) {
-        voiceOnly = true;
-        div.className += " voiceonly";
-        const v = document.createElement("div");
-        v.className = "voice";
-        const pb = document.createElement("button");
-        pb.className = "vplay";
-        pb.textContent = "▶";
-        const bar = document.createElement("div");
-        bar.className = "vbar";
-        const fill = document.createElement("div");
-        fill.className = "vfill";
-        bar.appendChild(fill);
-        const vt = document.createElement("span");
-        vt.className = "vtime";
-        vt.textContent = fmtDur(m.dur || 0);
-        v.appendChild(pb);
-        v.appendChild(bar);
-        v.appendChild(vt);
-        div.appendChild(v);
-        if (m.id) {
-          voiceUI[m.id] = { btn: pb, fill: fill, time: vt, dur: m.dur || 0 };
-          pb.addEventListener("click", function () { playMsg(m); });
-          paintVoice(m.id);
-        }
-      }
-      const txt = document.createElement("span");
-      if (m.deleted) {
-        txt.className = "deltext";
-        txt.textContent = mine ? "🚫 Aapne ye message delete kiya" : "🚫 Ye message delete kiya gaya";
-      } else {
-        txt.textContent = m.text;
-      }
-      const meta = document.createElement("span");
-      meta.className = "meta";
-      meta.textContent = formatTime(m.time);
-      if (mine && !m.deleted) meta.appendChild(tickFor(m, cd));
-      if (!photoOnly && !voiceOnly) div.appendChild(txt);
-      div.appendChild(meta);
-      attachPress(div, m);
-      if (m.id) msgEls[m.id] = div;
-      list.appendChild(div);
-    });
-    if (player && !voiceUI[player.id]) stopPlayer();
-    list.scrollTop = nearBottom ? list.scrollHeight : keepTop;
-    stickBottom = false;
-  }
-
-  function nameOf(uid, chatDoc) {
-    const u = allUsers.find(function (x) { return x.uid === uid; });
-    if (u && u.name) return u.name;
-    if (chatDoc && chatDoc.names && chatDoc.names[uid]) return chatDoc.names[uid];
-    return "Dost";
-  }
-
-  function millis(t) {
-    return t ? t.toMillis() : 0;
-  }
-
-  function setHeader(kind, name, uid, sub) {
-    if (kind === "gchat") {
-      chatAvatar.className = "avatar";
-      chatAvatar.style.background = colorFor(uid);
-      chatAvatar.textContent = "👥";
-      chatTitle.textContent = name;
-      chatSub.textContent = sub || "";
-    } else if (kind === "group") {
-      chatAvatar.className = "avatar";
-      chatAvatar.style.background = "";
-      chatAvatar.textContent = "👥";
-      chatTitle.textContent = "Mera Chat";
-      chatSub.textContent = "sab dost";
-    } else {
-      chatAvatar.className = "avatar letter";
-      setAvatar(chatAvatar, uid, name);
-      chatTitle.textContent = name;
-      chatSub.textContent = "";
-    }
-  }
-
-  function renderChatList() {
-    document.querySelectorAll(".privrow").forEach(function (el) { el.remove(); });
-    const q = searchText.trim().toLowerCase();
-    const groupShown = q === "" || "mera chat".indexOf(q) >= 0;
-    document.getElementById("groupRow").style.display = groupShown ? "" : "none";
-    let shownCount = groupShown ? 1 : 0;
-    chatsList.forEach(function (c) {
-      const isG = c.isGroup === true;
-      const otherUid = isG ? c.id : (c.members || []).find(function (u) { return u !== myUid; });
-      if (!otherUid) return;
-      const name = isG ? (c.groupName || "Group") : nameOf(otherUid, c);
-      if (q !== "" && name.toLowerCase().indexOf(q) < 0 && (c.lastText || "").toLowerCase().indexOf(q) < 0) return;
-      shownCount++;
-      const row = document.createElement("div");
-      row.className = "row privrow";
-      const av = document.createElement("div");
-      av.className = "avatar letter";
-      if (isG) {
-        av.style.background = colorFor(otherUid);
-        av.textContent = "👥";
-      } else {
-        setAvatar(av, otherUid, name);
-      }
-      const txt = document.createElement("div");
-      txt.className = "rowtext";
-      const top = document.createElement("div");
-      top.className = "rowtop";
-      const nm = document.createElement("b");
-      nm.textContent = name;
-      const unread = (c.unread && c.unread[myUid]) || 0;
-      const tm = document.createElement("small");
-      tm.textContent = listTime(c.lastTime);
-      if (unread > 0) tm.className = "unread";
-      top.appendChild(nm);
-      top.appendChild(tm);
-      const bottom = document.createElement("div");
-      bottom.className = "rowbottom";
-      const prev = document.createElement("div");
-      prev.className = "preview";
-      prev.textContent = (c.lastUid === myUid ? "Aap: " : (isG && c.lastUid && c.lastName ? c.lastName + ": " : "")) + c.lastText;
-      bottom.appendChild(prev);
-      if (unread > 0) {
-        const badge = document.createElement("span");
-        badge.className = "badge";
-        badge.textContent = unread > 99 ? "99+" : String(unread);
-        bottom.appendChild(badge);
-      }
-      txt.appendChild(top);
-      txt.appendChild(bottom);
-      row.appendChild(av);
-      row.appendChild(txt);
-      row.addEventListener("click", function () {
-        if (isG) openGroupChat(c); else openPrivate(otherUid, name);
-      });
-      chatListEl.appendChild(row);
-    });
-    if (q !== "" && shownCount === 0) {
-      const none = document.createElement("div");
-      none.className = "emptynote privrow";
-      none.textContent = "Koi chat nahi mili. Naya chat ke liye 💬 dabao.";
-      chatListEl.appendChild(none);
-    }
-  }
-
-  function clearSearch() {
-    if (searchText === "" && searchBox.value === "") return;
-    searchText = "";
-    searchBox.value = "";
-    renderChatList();
-  }
-
-  function subscribePriv(id) {
-    privFirst = true;
-    privCount = 0;
-    privMessages = [];
-    if (unsubPriv) unsubPriv();
-    unsubPriv = onSnapshot(query(collection(db, "chats", id, "messages"), orderBy("time")), function (snapshot) {
-      privMessages = snapshot.docs.map(function (d) {
-        const x = d.data({ serverTimestamps: "estimate" });
-        x.id = d.id;
-        return x;
-      });
-      const n = privMessages.length;
-      const last = privMessages[n - 1];
-      const wasFirst = privFirst;
-      const prevCount = privCount;
-      privFirst = false;
-      privCount = n;
-      if (n > 0 && (wasFirst || (last.uid !== myUid && n > prevCount))) markRead();
-      renderMessages();
-      refreshSub();
-    }, function (err) {
-      console.log(err);
-    });
-  }
-
-  async function openPrivate(otherUid, otherName) {
-    const id = [myUid, otherUid].sort().join("_");
-    try {
-      const names = {};
-      names[myUid] = myName;
-      names[otherUid] = otherName;
-      await setDoc(doc(db, "chats", id), {
-        members: [myUid, otherUid].sort(),
-        names: names
-      }, { merge: true });
-    } catch (e) {
-      console.log(e);
-      alert("Chat nahi khuli. Internet check karo.");
-      return;
-    }
-    clearSearch();
-    clearReply();
-    stickBottom = true;
-    mode = "private";
-    privId = id;
-    privOther = otherUid;
-    privIsGroup = false;
-    privMembers = [];
-    subscribePriv(id);
-    setHeader("private", otherName, otherUid);
-    partnerPresence = null;
-    if (unsubPresence) unsubPresence();
-    unsubPresence = onSnapshot(doc(db, "presence", otherUid), function (snap) {
-      partnerPresence = snap.exists() ? snap.data({ serverTimestamps: "estimate" }) : null;
-      refreshSub();
-    }, function (err) {
-      console.log(err);
-    });
-    contacts.style.display = "none";
-    home.style.display = "none";
-    chat.style.display = "flex";
-    renderMessages();
-  }
-
-  function membersLine(c) {
-    return (c.members || []).map(function (u) { return u === myUid ? "Aap" : nameOf(u, c); }).join(", ");
-  }
-
-  function openGroupChat(c) {
-    clearSearch();
-    clearReply();
-    stickBottom = true;
-    mode = "private";
-    privId = c.id;
-    privOther = "";
-    privIsGroup = true;
-    privMembers = (c.members || []).slice();
-    if (unsubPresence) {
-      unsubPresence();
-      unsubPresence = null;
-    }
-    partnerPresence = null;
-    subscribePriv(c.id);
-    setHeader("gchat", c.groupName || "Group", c.id, membersLine(c));
-    contacts.style.display = "none";
-    newgroup.style.display = "none";
-    home.style.display = "none";
-    chat.style.display = "flex";
-    renderMessages();
-  }
-
-  function setMode(signup) {
-    signupMode = signup;
-    authTitle.textContent = signup ? "Naya account" : "Login";
-    authBtn.textContent = signup ? "Account banao" : "Login";
-    toggleMode.textContent = signup ? "Pehle se account hai? Login karo" : "Naya account banao";
-    nameInput.style.display = signup ? "block" : "none";
-    passInput.autocomplete = signup ? "new-password" : "current-password";
-    authError.textContent = "";
-  }
-
-  function niceError(e) {
-    const c = (e && e.code) || "";
-    if (c === "auth/email-already-in-use") return "Ye email pehle se registered hai. Login karo.";
-    if (c === "auth/invalid-email") return "Email sahi nahi hai.";
-    if (c === "auth/weak-password") return "Password kam se kam 6 akshar ka rakho.";
-    if (c === "auth/invalid-credential" || c === "auth/wrong-password" || c === "auth/user-not-found") return "Email ya password galat hai.";
-    if (c === "auth/network-request-failed") return "Internet check karo.";
-    if (c === "auth/too-many-requests") return "Bahut koshish ho gayi, thodi der baad try karo.";
-    return "Kuch gadbad hui: " + c;
-  }
-
-  toggleMode.addEventListener("click", function () {
-    setMode(!signupMode);
+function renderContacts(){
+  contactList.innerHTML="";
+  if(allUsers.length===0){contactCount.textContent="koi dost nahi";const n=document.createElement("div");n.className="emptynote";n.textContent="Abhi koi dost nahi mila. Dost se bolo app kholke ek baar login kare, phir yahaan dikhega.";contactList.appendChild(n);return;}
+  contactCount.textContent=allUsers.length+" dost";
+  const q=contactSearch.value.trim().toLowerCase();
+  const shown=allUsers.filter(u=>q===""||(u.name||"").toLowerCase().indexOf(q)>=0);
+  if(shown.length===0){const n=document.createElement("div");n.className="emptynote";n.textContent="Koi dost nahi mila.";contactList.appendChild(n);return;}
+  const label=document.createElement("div");label.className="sectionlabel";label.textContent="Mera Chat par dost";contactList.appendChild(label);
+  shown.forEach(u=>{
+    const row=document.createElement("div");row.className="row";
+    const av=document.createElement("div");av.className="avatar letter";setAvatar(av,u.uid,u.name);
+    const txt=document.createElement("div");txt.className="rowtext";
+    const top=document.createElement("div");top.className="rowtop";
+    const nm=document.createElement("b");nm.textContent=u.name||"Naam nahi";top.appendChild(nm);
+    const sub=document.createElement("div");sub.className="preview";sub.textContent=u.about||"Mera Chat par hai";
+    txt.appendChild(top);txt.appendChild(sub);
+    row.appendChild(av);row.appendChild(txt);
+    row.addEventListener("click",()=>openPrivate(u.uid,u.name||"Dost"));
+    contactList.appendChild(row);
   });
+}
 
-  authBtn.addEventListener("click", async function () {
-    const email = emailInput.value.trim();
-    const pass = passInput.value;
-    const name = nameInput.value.trim();
-    authError.textContent = "";
-    if (email === "" || pass === "") {
-      authError.textContent = "Email aur password likho.";
-      return;
-    }
-    if (signupMode && name === "") {
-      authError.textContent = "Apna naam likho.";
-      return;
-    }
-    authBtn.disabled = true;
-    try {
-      if (signupMode) {
-        signupName = name;
-        const cred = await createUserWithEmailAndPassword(auth, email, pass);
-        await updateProfile(cred.user, { displayName: name });
-        myName = name;
-        saveProfile(cred.user.uid, name);
-        updateRow();
-      } else {
-        await signInWithEmailAndPassword(auth, email, pass);
-      }
-    } catch (e) {
-      signupName = "";
-      authError.textContent = niceError(e);
-    }
-    authBtn.disabled = false;
+function updateRow(){
+  const last=allMessages[allMessages.length-1];if(!last)return;
+  const mine=last.uid===myUid;
+  const body=last.deleted?"🚫 Message delete kiya gaya":(last.image&&last.text!=="📷 Photo"?"📷 "+last.text:last.text);
+  $("lastMsg").textContent=(mine?"Aap: ":last.name+": ")+body;
+  $("lastTime").textContent=listTime(last.time);
+}
+
+function beat(online){
+  if(!myUid)return;
+  setDoc(doc(db,"presence",myUid),{online,lastSeen:serverTimestamp()},{merge:true}).catch(e=>console.log(e));
+}
+function startBeat(){if(beatTimer)clearInterval(beatTimer);beat(true);beatTimer=setInterval(()=>{if(document.visibilityState==="visible")beat(true);},60000);}
+function stopBeat(){if(beatTimer){clearInterval(beatTimer);beatTimer=null;}}
+function lastSeenText(t){const d=t.toDate(),today=new Date(),yest=new Date();yest.setDate(today.getDate()-1);const time=formatTime(t);if(d.toDateString()===today.toDateString())return"today at "+time;if(d.toDateString()===yest.toDateString())return"yesterday at "+time;return d.toLocaleDateString("en-IN")+" at "+time;}
+function lastIncomingTime(){for(let i=privMessages.length-1;i>=0;i--)if(privMessages[i].uid!==myUid)return millis(privMessages[i].time);return 0;}
+function refreshSub(){
+  if(mode!=="private"||privIsGroup)return;
+  const p=partnerPresence,now=Date.now();let txt="";
+  if(p){const typingAt=p.typingAt?millis(p.typingAt):0;
+    if(p.typingTo===myUid&&typingAt&&now-typingAt<8000&&typingAt>lastIncomingTime())txt="typing...";
+    else if(p.online===true&&p.lastSeen&&now-millis(p.lastSeen)<120000)txt="online";
+    else if(p.lastSeen)txt="last seen "+lastSeenText(p.lastSeen);
+  }
+  chatSub.textContent=txt;
+}
+function stopPrivate(){if(unsubPriv){unsubPriv();unsubPriv=null;}if(unsubPresence){unsubPresence();unsubPresence=null;}partnerPresence=null;privIsGroup=false;privMembers=[];}
+
+function tickFor(m,cd){
+  const span=document.createElement("span");span.className="tick";span.textContent=" ✓";
+  if(mode!=="private"||!cd)return span;
+  const t=millis(m.time);
+  const others=privIsGroup?privMembers.filter(u=>u!==myUid):[privOther];
+  if(!t||others.length===0)return span;
+  let allRead=true,allDel=true;
+  others.forEach(u=>{
+    const readAt=cd.lastRead&&cd.lastRead[u]?millis(cd.lastRead[u]):0;
+    const delAt=cd.delivered&&cd.delivered[u]?millis(cd.delivered[u]):0;
+    if(t>readAt)allRead=false;if(t>Math.max(readAt,delAt))allDel=false;
   });
+  if(allRead){span.className="tick read";span.textContent=" ✓✓";}else if(allDel){span.textContent=" ✓✓";}
+  return span;
+}
+function markRead(){
+  if(mode!=="private")return;
+  const up={};up["unread."+myUid]=0;up["lastRead."+myUid]=serverTimestamp();
+  updateDoc(doc(db,"chats",privId),up).catch(e=>console.log(e));
+}
+function hideMsg(id){hidden[id]=1;localStorage.setItem("hidden_"+myUid,JSON.stringify(hidden));renderMessages();}
+function scrollToMsg(id){
+  const el=msgEls[id];if(!el){toast("Original message nahi mila");return;}
+  if(csQuery){csQuery="";csInput.value="";$("csCount").textContent="";renderMessages();}
+  setTimeout(()=>{const el2=msgEls[id];if(!el2)return;el2.scrollIntoView({block:"center",behavior:"smooth"});el2.classList.add("flash");setTimeout(()=>el2.classList.remove("flash"),1300);},60);
+}
+function startReply(m){
+  const mine=m.uid===myUid;
+  replyingTo={id:m.id,uid:m.uid||"",name:mine?myName:(m.name||"Dost"),text:(m.text||"").slice(0,100)};
+  replyName.textContent=mine?"Aap":replyingTo.name;replyText.textContent=replyingTo.text;replyBar.style.display="flex";box.focus();
+}
+function clearReply(){replyingTo=null;replyBar.style.display="none";}
+function copyText(t){
+  function fb(){try{const ta=document.createElement("textarea");ta.value=t;document.body.appendChild(ta);ta.select();document.execCommand("copy");ta.remove();toast("Copy ho gaya");}catch(e){toast("Copy nahi hua");}}
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>toast("Copy ho gaya"),fb);else fb();
+}
 
-  function closeMenu() {
-    menuEl.style.display = "none";
-    menuBackdrop.style.display = "none";
-  }
-
-  document.getElementById("menuBtn").addEventListener("click", function () {
-    menuEl.style.display = "block";
-    menuBackdrop.style.display = "block";
-  });
-
-  menuBackdrop.addEventListener("click", closeMenu);
-
-  function paintProfileAvatar() {
-    setAvatar(profAvatar, myUid, myName);
-    document.getElementById("profRemove").style.display = myPhoto ? "block" : "none";
-  }
-
-  async function makeDp(file) {
-    const img = await loadImg(file);
-    const w = img.naturalWidth || img.width;
-    const h = img.naturalHeight || img.height;
-    const side = Math.min(w, h);
-    const sx = Math.round((w - side) / 2);
-    const sy = Math.round((h - side) / 2);
-    const canvas = document.createElement("canvas");
-    canvas.width = 192;
-    canvas.height = 192;
-    const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, 192, 192);
-    ctx.drawImage(img, sx, sy, side, side, 0, 0, 192, 192);
-    let q = 0.8;
-    let data = canvas.toDataURL("image/jpeg", q);
-    while (data.length > 40000 && q > 0.4) {
-      q = Math.round((q - 0.1) * 10) / 10;
-      data = canvas.toDataURL("image/jpeg", q);
-    }
-    if (data.length > 55000) throw new Error("too big");
-    return data;
-  }
-
-  async function saveDp(data) {
-    try {
-      await setDoc(doc(db, "users", myUid), { uid: myUid, photo: data }, { merge: true });
-    } catch (e) {
-      console.log(e);
-      toast("Photo save nahi hui. Internet check karo.");
-      return;
-    }
-    myPhoto = data;
-    paintProfileAvatar();
-    toast(data ? "Photo lag gayi ✓" : "Photo hat gayi");
-  }
-
-  function pickDp() {
-    if (myUid !== "") document.getElementById("dpInput").click();
-  }
-
-  profAvatar.addEventListener("click", pickDp);
-  document.getElementById("profCam").addEventListener("click", pickDp);
-  document.getElementById("profRemove").addEventListener("click", function () {
-    if (myPhoto) saveDp("");
-  });
-  document.getElementById("dpInput").addEventListener("change", async function () {
-    const inp = document.getElementById("dpInput");
-    const f = inp.files && inp.files[0];
-    inp.value = "";
-    if (!f) return;
-    if (!/^image\//.test(f.type)) {
-      toast("Sirf photo chuno");
-      return;
-    }
-    toast("Photo lag rahi hai...");
-    let data;
-    try {
-      data = await makeDp(f);
-    } catch (e) {
-      console.log(e);
-      toast("Ye photo nahi khuli. Dusri try karo.");
-      return;
-    }
-    await saveDp(data);
-  });
-
-  function openProfile() {
-    profName.value = myName;
-    profAbout.value = myAbout;
-    paintProfileAvatar();
-    profEmail.textContent = (auth.currentUser && auth.currentUser.email) ? auth.currentUser.email : "";
-    profMsg.textContent = "";
-    home.style.display = "none";
-    profile.style.display = "flex";
-  }
-
-  document.getElementById("menuProfile").addEventListener("click", function () {
-    closeMenu();
-    openProfile();
-  });
-
-  document.getElementById("profileBack").addEventListener("click", function () {
-    profile.style.display = "none";
-    home.style.display = "flex";
-  });
-
-  profSave.addEventListener("click", async function () {
-    const name = profName.value.trim();
-    const about = profAbout.value.trim();
-    if (name === "") {
-      profMsg.style.color = "#d93025";
-      profMsg.textContent = "Naam khaali nahi ho sakta.";
-      return;
-    }
-    profSave.disabled = true;
-    profMsg.textContent = "";
-    try {
-      await updateProfile(auth.currentUser, { displayName: name });
-      await setDoc(doc(db, "users", myUid), { uid: myUid, name: name, about: about }, { merge: true });
-      myName = name;
-      myAbout = about;
-      paintProfileAvatar();
-      profMsg.style.color = "#008069";
-      profMsg.textContent = "Save ho gaya ✓";
-    } catch (e) {
-      console.log(e);
-      profMsg.style.color = "#d93025";
-      profMsg.textContent = "Save nahi hua. Internet check karo.";
-    }
-    profSave.disabled = false;
-  });
-
-  document.getElementById("menuLogout").addEventListener("click", async function () {
-    closeMenu();
-    if (confirm("Logout karna hai?")) {
-      try {
-        await setDoc(doc(db, "presence", myUid), {
-          online: false,
-          lastSeen: serverTimestamp()
-        }, { merge: true });
-      } catch (e) {
-        console.log(e);
-      }
-      signOut(auth);
-    }
-  });
-
-  searchBox.addEventListener("input", function () {
-    searchText = searchBox.value;
-    renderChatList();
-  });
-
-  contactSearch.addEventListener("input", renderContacts);
-
-  document.getElementById("groupRow").addEventListener("click", function () {
-    clearSearch();
-    clearReply();
-    stickBottom = true;
-    mode = "group";
-    stopPrivate();
-    setHeader("group");
-    home.style.display = "none";
-    chat.style.display = "flex";
-    renderMessages();
-  });
-
-  document.getElementById("backBtn").addEventListener("click", function () {
-    chat.style.display = "none";
-    home.style.display = "flex";
-    resetVoice();
-    closeEmoji();
-    stopPrivate();
-    clearReply();
-    closeSheet();
-  });
-
-  document.getElementById("fab").addEventListener("click", function () {
-    home.style.display = "none";
-    contactSearch.value = "";
-    contacts.style.display = "flex";
-    renderContacts();
-  });
-
-  document.getElementById("contactsBack").addEventListener("click", function () {
-    contacts.style.display = "none";
-    home.style.display = "flex";
-  });
-
-  const EMOJI_TABS = [
-    { icon: "🕘", list: "" },
-    { icon: "😀", list: "😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 🎃" },
-    { icon: "👋", list: "👋 🤚 🖐️ ✋ 🖖 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 👂 👃 🧠 🦷 👀 👁️ 👅 👄 💋 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🤦 🤷 💆 💇 🚶 🏃 💃 🕺 👯 🧘" },
-    { icon: "❤️", list: "❤️ 🧡 💛 💚 💙 💜 🖤 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 ☯️ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 💯 💢 💥 💫 💦 💨 💬 💭 💤 ✅ ❌ ❎ ⭕ ❗ ❓ ❕ ❔ ‼️ ⁉️ ⚠️ 🔞 🔔 🔕 ✨ ⭐ 🌟 🔥 🎉 🎊" },
-    { icon: "🐶", list: "🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🐢 🐍 🦎 🐙 🦑 🦀 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🐘 🦏 🐪 🐫 🦒 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🐐 🦌 🐕 🐩 🐈 🐓 🦃 🐇 🐁 🐀 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍃 🌺 🌻 🌹 🌷 🌼 🌸 💐 🍄 🌍 🌙 ☀️ ⛅ ☁️ ⚡ ❄️ ☔ 🌈" },
-    { icon: "🍔", list: "🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍈 🍒 🍑 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥒 🌽 🥕 🥔 🍠 🥐 🍞 🥖 🧀 🥚 🍳 🥞 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🥪 🌮 🌯 🥙 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🍢 🍡 🍧 🍨 🍦 🥧 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🍯 🥛 🍼 ☕ 🍵 🥤 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🍾" },
-    { icon: "⚽", list: "⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥊 🥋 ⛳ 🎣 🎿 🏂 🏆 🥇 🥈 🥉 🏅 🎮 🎲 🎯 🎳 🎰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 📱 ☎️ 💻 ⌚ 📷 📸 📹 🎥 📺 📻 🔋 🔌 💡 🔦 💰 💵 💳 💎 🔧 🔨 🔑 🚪 🎁 🎈 🎀 📦 ✉️ 📌 📎 ✂️ 📝 📚 📖 🔒 🔓" },
-    { icon: "🚗", list: "🚗 🚕 🚙 🚌 🚎 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🛵 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 💺 🚁 🚀 ⛵ 🚤 🚢 ⚓ 🚧 ⛽ 🚏 🚦 🚥 🗿 🗽 🗼 🏰 🏯 🎡 🎢 🎠 ⛲ ⛱️ 🌋 ⛰️ 🗻 ⛺ 🏠 🏡 🏢 🏥 🏦 🏨 🏪 🏫 🏭 ⛪ 🕌 🕍 🌅 🌄 🌆 🌃 🌉" }
-  ];
-
-  function recentEmoji() {
-    try {
-      const r = JSON.parse(localStorage.getItem("emo_recent") || "[]");
-      return Array.isArray(r) ? r : [];
-    } catch (e) {
-      return [];
-    }
-  }
-
-  function addRecent(e) {
-    const r = recentEmoji().filter(function (x) { return x !== e; });
-    r.unshift(e);
-    try {
-      localStorage.setItem("emo_recent", JSON.stringify(r.slice(0, 24)));
-    } catch (x) {
-      console.log(x);
-    }
-  }
-
-  function caretRange() {
-    const v = box.value;
-    let a = box.selectionStart;
-    let b = box.selectionEnd;
-    if (typeof a !== "number" || typeof b !== "number") {
-      a = v.length;
-      b = v.length;
-    }
-    return { a: Math.min(a, v.length), b: Math.min(b, v.length) };
-  }
-
-  function setCaret(pos) {
-    try { box.setSelectionRange(pos, pos); } catch (e) {}
-  }
-
-  function insertEmoji(e) {
-    const v = box.value;
-    const c = caretRange();
-    if (v.length - (c.b - c.a) + e.length > 2000) return;
-    box.value = v.slice(0, c.a) + e + v.slice(c.b);
-    setCaret(c.a + e.length);
-    addRecent(e);
-    onBoxInput();
-  }
-
-  function lastGraphemeLen(str) {
-    if (typeof Intl !== "undefined" && Intl.Segmenter) {
-      const segs = Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(str));
-      if (segs.length) return segs[segs.length - 1].segment.length;
-    }
-    const pts = Array.from(str);
-    let n = pts.pop().length;
-    if (pts.length && pts[pts.length - 1] === "\uFE0F") n += 1;
-    return n;
-  }
-
-  function emojiBackspace() {
-    const v = box.value;
-    const c = caretRange();
-    let pos;
-    if (c.a !== c.b) {
-      box.value = v.slice(0, c.a) + v.slice(c.b);
-      pos = c.a;
-    } else if (c.a > 0) {
-      const before = v.slice(0, c.a);
-      const cut = lastGraphemeLen(before);
-      box.value = before.slice(0, before.length - cut) + v.slice(c.a);
-      pos = c.a - cut;
-    } else {
-      return;
-    }
-    setCaret(pos);
-    onBoxInput();
-  }
-
-  function renderEmoji() {
-    emojiTabs.innerHTML = "";
-    EMOJI_TABS.forEach(function (t, i) {
-      const tab = document.createElement("span");
-      tab.className = "etab" + (i === emojiTab ? " on" : "");
-      tab.textContent = t.icon;
-      tab.addEventListener("click", function () {
-        emojiTab = i;
-        renderEmoji();
-      });
-      emojiTabs.appendChild(tab);
-    });
-    const back = document.createElement("span");
-    back.id = "emojiBack";
-    back.textContent = "⌫";
-    back.addEventListener("click", emojiBackspace);
-    emojiTabs.appendChild(back);
-    emojiGrid.innerHTML = "";
-    const items = emojiTab === 0 ? recentEmoji() : EMOJI_TABS[emojiTab].list.split(" ");
-    if (items.length === 0) {
-      const note = document.createElement("div");
-      note.className = "emonote";
-      note.textContent = "Abhi koi recent emoji nahi";
-      emojiGrid.appendChild(note);
-    }
-    items.forEach(function (e) {
-      const el = document.createElement("span");
-      el.className = "emo";
-      el.textContent = e;
-      el.addEventListener("click", function () { insertEmoji(e); });
-      emojiGrid.appendChild(el);
-    });
-    emojiGrid.scrollTop = 0;
-  }
-
-  function openEmoji() {
-    emojiTab = recentEmoji().length > 0 ? 0 : 1;
-    renderEmoji();
-    emojiPanel.style.display = "flex";
-    emojiBtn.textContent = "⌨️";
-    box.blur();
-    list.scrollTop = list.scrollHeight;
-  }
-
-  function closeEmoji() {
-    emojiPanel.style.display = "none";
-    emojiBtn.textContent = "😊";
-  }
-
-  function ngUpdateCount() {
-    const n = Object.keys(ngSelected).filter(function (u) { return ngSelected[u]; }).length;
-    ngCount.textContent = n === 0 ? "Members chuno" : n + " chune";
-  }
-
-  function renderNg() {
-    ngList.innerHTML = "";
-    const q = ngSearch.value.trim().toLowerCase();
-    const have = ngMode === "add" ? (privMembers || []) : [];
-    allUsers.filter(function (u) {
-      if (have.indexOf(u.uid) >= 0) return false;
-      return q === "" || (u.name || "").toLowerCase().indexOf(q) >= 0;
-    }).forEach(function (u) {
-      const row = document.createElement("div");
-      row.className = "row";
-      const av = document.createElement("div");
-      av.className = "avatar letter";
-      setAvatar(av, u.uid, u.name);
-      const txt = document.createElement("div");
-      txt.className = "rowtext";
-      const nm = document.createElement("b");
-      nm.textContent = u.name || "Naam nahi";
-      nm.style.fontSize = "17px";
-      txt.appendChild(nm);
-      const chk = document.createElement("span");
-      chk.className = "chk" + (ngSelected[u.uid] ? " on" : "");
-      chk.textContent = ngSelected[u.uid] ? "✓" : "";
-      row.appendChild(av);
-      row.appendChild(txt);
-      row.appendChild(chk);
-      row.addEventListener("click", function () {
-        ngSelected[u.uid] = !ngSelected[u.uid];
-        chk.className = "chk" + (ngSelected[u.uid] ? " on" : "");
-        chk.textContent = ngSelected[u.uid] ? "✓" : "";
-        ngUpdateCount();
-      });
-      ngList.appendChild(row);
-    });
-  }
-
-  function openNewGroup() {
-    if (allUsers.length === 0) {
-      toast("Abhi koi dost nahi hai");
-      return;
-    }
-    ngMode = "create";
-    document.getElementById("ngTitle").textContent = "Naya group";
-    document.getElementById("ngNameBox").style.display = "";
-    ngSelected = {};
-    ngName.value = "";
-    ngSearch.value = "";
-    ngUpdateCount();
-    renderNg();
-    contacts.style.display = "none";
-    newgroup.style.display = "flex";
-  }
-
-  async function createGroup() {
-    if (ngCreating) return;
-    const name = ngName.value.trim();
-    const sel = Object.keys(ngSelected).filter(function (u) { return ngSelected[u]; });
-    if (name === "") {
-      toast("Group ka naam likho");
-      return;
-    }
-    if (sel.length === 0) {
-      toast("Kam se kam 1 dost chuno");
-      return;
-    }
-    ngCreating = true;
-    const members = [myUid].concat(sel).sort();
-    const names = {};
-    const unread = {};
-    members.forEach(function (u) {
-      names[u] = u === myUid ? myName : nameOf(u);
-      unread[u] = u === myUid ? 0 : 1;
-    });
-    const ref = doc(collection(db, "chats"));
-    try {
-      await setDoc(ref, {
-        isGroup: true,
-        groupName: name,
-        admin: myUid,
-        members: members,
-        names: names,
-        unread: unread,
-        lastText: "👥 " + myName + " ne group banaya",
-        lastUid: "",
-        lastName: myName,
-        lastTime: serverTimestamp()
-      });
-    } catch (e) {
-      console.log(e);
-      ngCreating = false;
-      alert("Group nahi bana. Internet check karo.");
-      return;
-    }
-    ngCreating = false;
-    openGroupChat({ id: ref.id, isGroup: true, groupName: name, members: members, names: names });
-  }
-
-  document.getElementById("newGroupRow").addEventListener("click", openNewGroup);
-  document.getElementById("ngBack").addEventListener("click", function () {
-    newgroup.style.display = "none";
-    if (ngMode === "add") {
-      ginfo.style.display = "flex";
-      renderGinfo();
-    } else {
-      contacts.style.display = "flex";
-    }
-  });
-  ngSearch.addEventListener("input", renderNg);
-  document.getElementById("ngCreate").addEventListener("click", function () {
-    if (ngMode === "add") addMembers(); else createGroup();
-  });
-
-  function curGroup() {
-    return rawChats.find(function (c) { return c.id === privId && c.isGroup === true; });
-  }
-
-  function sysMsg(text) {
-    return { text: text, name: myName, uid: myUid, time: serverTimestamp(), system: true };
-  }
-
-  function lastInfo(text) {
-    return { lastText: text, lastUid: "", lastName: myName, lastTime: serverTimestamp() };
-  }
-
-  function showHomeFromGroup() {
-    ginfo.style.display = "none";
-    newgroup.style.display = "none";
-    contacts.style.display = "none";
-    chat.style.display = "none";
-    home.style.display = "flex";
-    resetVoice();
-    closeEmoji();
-    stopPrivate();
-    clearReply();
-    closeSheet();
-    giEditing = false;
-    ngMode = "create";
-  }
-
-  function bounceFromGroup() {
-    showHomeFromGroup();
-    toast("Aap ab is group mein nahi hain");
-  }
-
-  function syncGroupState() {
-    if (mode !== "private" || !privIsGroup || leavingGroup) return;
-    const c = curGroup();
-    if (!c) {
-      bounceFromGroup();
-      return;
-    }
-    privMembers = (c.members || []).slice();
-    setHeader("gchat", c.groupName || "Group", c.id, membersLine(c));
-    if (ginfo.style.display === "flex") renderGinfo();
-  }
-
-  function renderGinfo() {
-    const c = curGroup();
-    if (!c) return;
-    const isAdmin = c.admin === myUid;
-    const members = (c.members || []).slice();
-    document.getElementById("giAvatar").style.background = colorFor(c.id);
-    document.getElementById("giName").textContent = c.groupName || "Group";
-    document.getElementById("giSub").textContent = "Group · " + members.length + " members";
-    document.getElementById("giEdit").style.display = (isAdmin && !giEditing) ? "block" : "none";
-    giEditBox.style.display = (isAdmin && giEditing) ? "flex" : "none";
-    document.getElementById("giAdd").style.display = isAdmin ? "flex" : "none";
-    document.getElementById("giCount").textContent = members.length + " members";
-    giList.innerHTML = "";
-    members.sort(function (a, b) {
-      if (a === myUid) return -1;
-      if (b === myUid) return 1;
-      return nameOf(a, c).localeCompare(nameOf(b, c));
-    });
-    members.forEach(function (u) {
-      const row = document.createElement("div");
-      row.className = "row";
-      const av = document.createElement("div");
-      av.className = "avatar letter";
-      const nm = u === myUid ? "Aap" : nameOf(u, c);
-      setAvatar(av, u, nm);
-      const txt = document.createElement("div");
-      txt.className = "rowtext";
-      const b = document.createElement("b");
-      b.textContent = nm;
-      b.style.fontSize = "17px";
-      txt.appendChild(b);
-      row.appendChild(av);
-      row.appendChild(txt);
-      if (u === c.admin) {
-        const tag = document.createElement("span");
-        tag.className = "admintag";
-        tag.textContent = "Group admin";
-        row.appendChild(tag);
-      } else if (isAdmin) {
-        const x = document.createElement("span");
-        x.className = "gx";
-        x.textContent = "✕";
-        x.addEventListener("click", function () { removeMember(u); });
-        row.appendChild(x);
-      }
-      giList.appendChild(row);
-    });
-  }
-
-  function openGinfo() {
-    if (mode !== "private" || !privIsGroup || !curGroup()) return;
-    resetVoice();
-    closeEmoji();
-    giEditing = false;
-    chat.style.display = "none";
-    ginfo.style.display = "flex";
-    renderGinfo();
-  }
-
-  function closeGinfo() {
-    ginfo.style.display = "none";
-    chat.style.display = "flex";
-    giEditing = false;
-    renderMessages();
-  }
-
-  async function saveGroupName() {
-    const c = curGroup();
-    if (!c || c.admin !== myUid) return;
-    const name = giNameInput.value.trim();
-    if (name === "") {
-      toast("Naam khaali nahi ho sakta");
-      return;
-    }
-    if (name === c.groupName) {
-      giEditing = false;
-      renderGinfo();
-      return;
-    }
-    const text = myName + " ne group ka naam badal kar \"" + name + "\" kar diya";
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
-      batch.update(doc(db, "chats", privId), Object.assign({ groupName: name }, lastInfo(text)));
+async function deleteForEveryone(m){
+  if(!confirm("Ye message sabke liye delete karna hai?"))return;
+  try{
+    if(mode==="group"){await updateDoc(doc(db,"messages",m.id),{deleted:true,text:"",image:"",audio:""});}
+    else{
+      const batch=writeBatch(db);
+      batch.update(doc(db,"chats",privId,"messages",m.id),{deleted:true,text:"",image:"",audio:""});
+      const lastMsg=privMessages[privMessages.length-1];
+      if(lastMsg&&lastMsg.id===m.id)batch.update(doc(db,"chats",privId),{lastText:"🚫 Message delete kiya gaya"});
       await batch.commit();
-    } catch (e) {
-      console.log(e);
-      toast("Naam nahi badla. Internet check karo.");
-      return;
     }
-    giEditing = false;
-    renderGinfo();
-  }
+  }catch(e){console.log(e);toast("Delete nahi hua. Internet check karo.");}
+}
 
-  async function removeMember(uid) {
-    const c = curGroup();
-    if (!c || c.admin !== myUid || uid === myUid) return;
-    const nm = nameOf(uid, c);
-    if (!confirm(nm + " ko group se hatana hai?")) return;
-    const text = myName + " ne " + nm + " ko hataya";
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
-      batch.update(doc(db, "chats", privId), Object.assign({
-        members: (c.members || []).filter(function (u) { return u !== uid; })
-      }, lastInfo(text)));
-      await batch.commit();
-    } catch (e) {
-      console.log(e);
-      toast("Hata nahi paye. Internet check karo.");
-    }
-  }
+function openSheet(m){
+  sheetMsg=m;sheetOpenedAt=Date.now();
+  const mine=m.uid===myUid;
+  $("shReply").style.display=m.deleted?"none":"block";
+  $("shCopy").style.display=(m.deleted||m.audio)?"none":"block";
+  $("shStar").style.display=m.deleted?"none":"block";
+  $("shStar").textContent=stars[m.id]?"⭐ Unstar":"⭐ Star";
+  $("shForward").style.display=m.deleted?"none":"block";
+  $("shDelAll").style.display=(mine&&!m.deleted)?"block":"none";
+  sheetBackdrop.style.display="block";sheet.style.display="block";
+}
+function closeSheet(){sheet.style.display="none";sheetBackdrop.style.display="none";}
 
-  function openAddMembers() {
-    const c = curGroup();
-    if (!c || c.admin !== myUid) return;
-    const free = allUsers.filter(function (u) { return (c.members || []).indexOf(u.uid) < 0; });
-    if (free.length === 0) {
-      toast("Sabhi dost pehle se group mein hain");
-      return;
-    }
-    ngMode = "add";
-    document.getElementById("ngTitle").textContent = "Member jodo";
-    document.getElementById("ngNameBox").style.display = "none";
-    ngSelected = {};
-    ngSearch.value = "";
-    ngUpdateCount();
-    renderNg();
-    ginfo.style.display = "none";
-    newgroup.style.display = "flex";
-  }
+function attachPress(el,m){
+  let timer=null,sx=0,sy=0,dir="",dx=0,crossed=false;
+  function cancelTimer(){if(timer){clearTimeout(timer);timer=null;}}
+  function resetSwipe(){el.style.transition="transform .15s";el.style.transform="";el.classList.remove("swiping");dx=0;crossed=false;}
+  el.addEventListener("touchstart",e=>{const t=e.touches[0];sx=t.clientX;sy=t.clientY;dir="";dx=0;crossed=false;el.style.transition="";cancelTimer();timer=setTimeout(()=>{timer=null;if(dir!=="h")openSheet(m);},450);},{passive:true});
+  el.addEventListener("touchmove",e=>{const t=e.touches[0],mx=t.clientX-sx,my=t.clientY-sy;
+    if(dir===""&&(Math.abs(mx)>10||Math.abs(my)>10)){cancelTimer();dir=(mx>0&&Math.abs(mx)>Math.abs(my)*1.5&&!m.deleted)?"h":"v";if(dir==="h")el.classList.add("swiping");}
+    if(dir==="h"){dx=Math.max(0,mx);el.style.transform="translateX("+Math.min(dx,80)+"px)";if(el.style.setProperty)el.style.setProperty("--p",String(Math.min(dx/60,1)));
+      if(dx>=60&&!crossed){crossed=true;if(navigator.vibrate)try{navigator.vibrate(15);}catch(err){}}
+      if(dx<60)crossed=false;}
+  },{passive:true});
+  el.addEventListener("touchend",()=>{cancelTimer();if(dir==="h"){const doReply=dx>=60;resetSwipe();if(doReply)startReply(m);}dir="";});
+  el.addEventListener("touchcancel",()=>{cancelTimer();if(dir==="h")resetSwipe();dir="";});
+  el.addEventListener("contextmenu",e=>{e.preventDefault();if(sheet.style.display!=="block")openSheet(m);});
+}
 
-  async function addMembers() {
-    const c = curGroup();
-    if (!c || c.admin !== myUid || ngCreating) return;
-    const sel = Object.keys(ngSelected).filter(function (u) {
-      return ngSelected[u] && (c.members || []).indexOf(u) < 0;
-    });
-    if (sel.length === 0) {
-      toast("Kam se kam 1 dost chuno");
-      return;
+function renderMessages(){
+  const all=mode==="group"?allMessages:privMessages;
+  let msgs=all.filter(m=>!hidden[m.id]);
+  if(csQuery){
+    const q=csQuery.toLowerCase();
+    msgs=msgs.filter(m=>m.system?(m.text||"").toLowerCase().includes(q):((m.text||"").toLowerCase().includes(q)||(m.name||"").toLowerCase().includes(q)));
+    csCount.textContent=msgs.length+" found";
+  }else csCount.textContent="";
+  const cd=mode==="private"?rawChats.find(c=>c.id===privId):null;
+  const keepTop=list.scrollTop;
+  const nearBottom=stickBottom||(list.scrollHeight-list.scrollTop-list.clientHeight<150);
+  list.innerHTML="";msgEls={};voiceUI={};
+  let lastDay="";
+  msgs.forEach(m=>{
+    if(m.time&&!m.system){const dl=dayLabel(m.time);if(dl!==lastDay){lastDay=dl;const ds=document.createElement("div");ds.className="datesep";ds.textContent=dl;list.appendChild(ds);}}
+    if(m.system){const sd=document.createElement("div");sd.className="sysmsg";sd.textContent=m.text;list.appendChild(sd);return;}
+    const mine=m.uid===myUid;
+    const div=document.createElement("div");div.className="msg "+(mine?"me":"other");
+    if(!mine&&(mode==="group"||privIsGroup)){const who=document.createElement("div");who.className="name";who.textContent=m.name;if(privIsGroup&&mode==="private"&&m.uid)who.style.color=colorFor(m.uid);div.appendChild(who);}
+    if(m.replyTo&&!m.deleted){
+      const q=document.createElement("div");q.className="quote";
+      const qn=document.createElement("b");qn.textContent=m.replyTo.uid===myUid?"Aap":(m.replyTo.name||"Dost");
+      const qt=document.createElement("span");qt.textContent=m.replyTo.text||"";
+      q.appendChild(qn);q.appendChild(qt);q.addEventListener("click",()=>scrollToMsg(m.replyTo.id));div.appendChild(q);
     }
-    if ((c.members || []).length + sel.length > 50) {
-      toast("Group mein 50 se zyada members nahi ho sakte");
-      return;
+    let photoOnly=false;
+    if(m.image&&!m.deleted){
+      const im=document.createElement("img");im.className="msgimg";im.src=m.image;
+      const dw=Math.min(240,m.iw||240);im.style.width=dw+"px";
+      if(m.iw&&m.ih)im.style.height=Math.round(dw*m.ih/m.iw)+"px";
+      im.addEventListener("click",()=>openViewer(m.image));div.appendChild(im);
+      photoOnly=m.text==="📷 Photo";if(photoOnly)div.className+=" imgonly";
     }
-    ngCreating = true;
-    const text = myName + " ne " + sel.map(function (u) { return nameOf(u); }).join(", ") + " ko add kiya";
-    const upd = Object.assign({ members: (c.members || []).concat(sel).sort() }, lastInfo(text));
-    sel.forEach(function (u) {
-      upd["names." + u] = nameOf(u);
-      upd["unread." + u] = 1;
-    });
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
-      batch.update(doc(db, "chats", privId), upd);
-      await batch.commit();
-    } catch (e) {
-      console.log(e);
-      ngCreating = false;
-      toast("Member nahi jude. Internet check karo.");
-      return;
+    let voiceOnly=false;
+    if(m.audio&&!m.deleted){
+      voiceOnly=true;div.className+=" voiceonly";
+      const v=document.createElement("div");v.className="voice";
+      const pb=document.createElement("button");pb.className="vplay";pb.textContent="▶";
+      const bar=document.createElement("div");bar.className="vbar";const fill=document.createElement("div");fill.className="vfill";bar.appendChild(fill);
+      const vt=document.createElement("span");vt.className="vtime";vt.textContent=fmtDur(m.dur||0);
+      v.appendChild(pb);v.appendChild(bar);v.appendChild(vt);div.appendChild(v);
+      if(m.id){voiceUI[m.id]={btn:pb,fill,time:vt,dur:m.dur||0};pb.addEventListener("click",()=>playMsg(m));paintVoice(m.id);}
     }
-    ngCreating = false;
-    ngMode = "create";
-    newgroup.style.display = "none";
-    ginfo.style.display = "flex";
-    renderGinfo();
-  }
-
-  async function leaveGroup() {
-    const c = curGroup();
-    if (!c) return;
-    if (!confirm("Group chhodna hai?")) return;
-    const rest = (c.members || []).filter(function (u) { return u !== myUid; });
-    const text = myName + " ne group chhod diya";
-    const upd = Object.assign({ members: rest }, lastInfo(text));
-    if (c.admin === myUid && rest.length > 0) upd.admin = rest[0];
-    leavingGroup = true;
-    try {
-      const batch = writeBatch(db);
-      batch.set(doc(collection(db, "chats", privId, "messages")), sysMsg(text));
-      batch.update(doc(db, "chats", privId), upd);
-      await batch.commit();
-    } catch (e) {
-      console.log(e);
-      leavingGroup = false;
-      toast("Group nahi chhoda. Internet check karo.");
-      return;
+    if(m.deleted){const txt=document.createElement("span");txt.className="deltext";txt.textContent=mine?"🚫 Aapne ye message delete kiya":"🚫 Ye message delete kiya gaya";if(!photoOnly&&!voiceOnly)div.appendChild(txt);}
+    else if(!photoOnly&&!voiceOnly){
+      const txt=document.createElement("span");
+      txt.innerHTML=formatText(m.text,csQuery?csQuery:"");
+      div.appendChild(txt);
     }
-    showHomeFromGroup();
-    leavingGroup = false;
-    toast("Aapne group chhod diya");
-  }
-
-  chatAvatar.addEventListener("click", function () {
-    if (mode !== "private") return;
-    if (privIsGroup) {
-      openGinfo();
-    } else if (privOther !== "") {
-      const ph = photoOf(privOther);
-      if (ph) openViewer(ph);
-    }
+    const meta=document.createElement("span");meta.className="meta";meta.textContent=formatTime(m.time);
+    if(mine&&!m.deleted)meta.appendChild(tickFor(m,cd));
+    if(stars[m.id]){const st=document.createElement("span");st.textContent=" ⭐";meta.appendChild(st);}
+    div.appendChild(meta);
+    attachPress(div,m);if(m.id)msgEls[m.id]=div;
+    list.appendChild(div);
   });
-  document.getElementById("chatTitleBox").addEventListener("click", openGinfo);
-  document.getElementById("giBack").addEventListener("click", closeGinfo);
-  document.getElementById("giEdit").addEventListener("click", function () {
-    const c = curGroup();
-    if (!c || c.admin !== myUid) return;
-    giEditing = true;
-    giNameInput.value = c.groupName || "";
-    renderGinfo();
-  });
-  document.getElementById("giNameSave").addEventListener("click", saveGroupName);
-  document.getElementById("giNameCancel").addEventListener("click", function () {
-    giEditing = false;
-    renderGinfo();
-  });
-  document.getElementById("giAdd").addEventListener("click", openAddMembers);
-  document.getElementById("giLeave").addEventListener("click", leaveGroup);
+  if(player&&!voiceUI[player.id])stopPlayer();
+  if(nearBottom){list.scrollTop=list.scrollHeight;unseenBelow=0;jumpBtn.style.display="none";}
+  else{list.scrollTop=keepTop;}
+  stickBottom=false;
+}
 
-  async function postMessage(text, extra) {
-    stickBottom = true;
-    try {
-      if (mode === "group") {
-        await addDoc(collection(db, "messages"), Object.assign({
-          text: text,
-          name: myName,
-          uid: myUid,
-          time: serverTimestamp()
-        }, extra));
-      } else {
-        const preview = extra.image ? (text === "📷 Photo" ? text : "📷 " + text) : text;
-        const batch = writeBatch(db);
-        batch.set(doc(collection(db, "chats", privId, "messages")), Object.assign({
-          text: text,
-          name: myName,
-          uid: myUid,
-          time: serverTimestamp()
-        }, extra));
-        const upd = {
-          lastText: preview.slice(0, 200),
-          lastUid: myUid,
-          lastName: myName,
-          lastTime: serverTimestamp()
-        };
-        if (privIsGroup) {
-          privMembers.forEach(function (u) {
-            if (u !== myUid) upd["unread." + u] = increment(1);
-          });
-        } else {
-          upd["unread." + privOther] = increment(1);
+function nameOf(uid,chatDoc){const u=allUsers.find(x=>x.uid===uid);if(u&&u.name)return u.name;if(chatDoc&&chatDoc.names&&chatDoc.names[uid])return chatDoc.names[uid];return"Dost";}
+function setHeader(kind,name,uid,sub){
+  if(kind==="gchat"){chatAvatar.className="avatar";chatAvatar.style.background=colorFor(uid);chatAvatar.textContent="👥";chatTitle.textContent=name;chatSub.textContent=sub||"";}
+  else if(kind==="group"){chatAvatar.className="avatar";chatAvatar.style.background="";chatAvatar.textContent="👥";chatTitle.textContent="Mera Chat";chatSub.textContent="sab dost";}
+  else{chatAvatar.className="avatar letter";setAvatar(chatAvatar,uid,name);chatTitle.textContent=name;chatSub.textContent="";}
+}
+
+function chatKeyOf(c){return c.isGroup?"grp_"+c.id:"priv_"+((c.members||[]).find(u=>u!==myUid)||c.id);}
+function rowOptions(key,c,otherUid,name){
+  const pin=!!prefs.pinned[key],arc=!!prefs.archived[key],mut=!!prefs.muted[key];
+  openPanel(name,`
+    <div class="pitem" onclick="togglePin('${key}')">📌 ${pin?"Unpin":"Pin"} chat</div>
+    <div class="pitem" onclick="toggleMute('${key}')">🔇 ${mut?"Unmute":"Mute"} chat</div>
+    <div class="pitem" onclick="toggleArchive('${key}')">📦 ${arc?"Unarchive":"Archive"} chat</div>
+    ${otherUid?`<div class="pitem" onclick="closePanel();openUserInfo('${otherUid}')">👤 Info</div>`:""}
+  `);
+}
+window.togglePin=k=>{prefs.pinned[k]=!prefs.pinned[k];savePrefs();closePanel();renderChatList();};
+window.toggleMute=k=>{prefs.muted[k]=!prefs.muted[k];savePrefs();closePanel();renderChatList();};
+window.toggleArchive=k=>{prefs.archived[k]=!prefs.archived[k];savePrefs();closePanel();renderChatList();};
+
+function renderChatList(){
+  document.querySelectorAll(".privrow").forEach(el=>el.remove());
+  const q=searchText.trim().toLowerCase();
+  const groupShown=(q===""||"mera chat".indexOf(q)>=0)&&!prefs.archived["global"];
+  $("groupRow").style.display=groupShown?"":"none";
+  let shownCount=groupShown?1:0;
+  chatsList.forEach(c=>{
+    const key=chatKeyOf(c);
+    if(prefs.archived[key])return;
+    const isG=c.isGroup===true;
+    const otherUid=isG?c.id:(c.members||[]).find(u=>u!==myUid);
+    if(!otherUid)return;
+    const name=isG?(c.groupName||"Group"):nameOf(otherUid,c);
+    if(q!==""&&name.toLowerCase().indexOf(q)<0&&(c.lastText||"").toLowerCase().indexOf(q)<0)return;
+    shownCount++;
+    const row=document.createElement("div");row.className="row privrow";
+    const av=document.createElement("div");av.className="avatar letter";
+    if(isG){av.style.background=colorFor(otherUid);av.textContent="👥";}else setAvatar(av,otherUid,name);
+    const txt=document.createElement("div");txt.className="rowtext";
+    const top=document.createElement("div");top.className="rowtop";
+    const nm=document.createElement("b");nm.textContent=(prefs.pinned[key]?"📌 ":"")+name;
+    const unread=(c.unread&&c.unread[myUid])||0;
+    const tm=document.createElement("small");tm.textContent=listTime(c.lastTime);if(unread>0)tm.className="unread";
+    top.appendChild(nm);top.appendChild(tm);
+    const bottom=document.createElement("div");bottom.className="rowbottom";
+    const prev=document.createElement("div");prev.className="preview";
+    prev.textContent=(c.lastUid===myUid?"Aap: ":(isG&&c.lastUid&&c.lastName?c.lastName+": ":""))+c.lastText;
+    bottom.appendChild(prev);
+    if(prefs.muted[key]){const mu=document.createElement("span");mu.className="muteicon";mu.textContent="🔇";bottom.appendChild(mu);}
+    if(unread>0&&!prefs.muted[key]){const badge=document.createElement("span");badge.className="badge";badge.textContent=unread>99?"99+":String(unread);bottom.appendChild(badge);}
+    txt.appendChild(top);txt.appendChild(bottom);
+    const dots=document.createElement("span");dots.className="rowdots";dots.textContent="⋮";
+    dots.addEventListener("click",e=>{e.stopPropagation();rowOptions(key,c,isG?"":otherUid,name);});
+    row.appendChild(av);row.appendChild(txt);row.appendChild(dots);
+    row.addEventListener("click",()=>{if(isG)openGroupChat(c);else openPrivate(otherUid,name);});
+    chatListEl.appendChild(row);
+  });
+  if(q!==""&&shownCount===0){const none=document.createElement("div");none.className="emptynote privrow";none.textContent="Koi chat nahi mili. Naya chat ke liye 💬 dabao.";chatListEl.appendChild(none);}
+}
+function clearSearch(){if(searchText===""&&searchBox.value==="")return;searchText="";searchBox.value="";renderChatList();}
+
+function subscribePriv(id){
+  privFirst=true;privCount=0;privMessages=[];
+  if(unsubPriv)unsubPriv();
+  unsubPriv=onSnapshot(query(collection(db,"chats",id,"messages"),orderBy("time")),snapshot=>{
+    privMessages=snapshot.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});x.id=d.id;return x;});
+    const n=privMessages.length,last=privMessages[n-1];
+    const wasFirst=privFirst,prevCount=privCount;privFirst=false;privCount=n;
+    if(n>0&&(wasFirst||(last.uid!==myUid&&n>prevCount)))markRead();
+    if(last&&last.uid!==myUid&&!stickBottom&&list.scrollHeight-list.scrollTop-list.clientHeight>200){unseenBelow++;jumpBtn.textContent="⬇ "+unseenBelow;}
+    renderMessages();refreshSub();
+  },err=>console.log(err));
+}
+
+async function openPrivate(otherUid,otherName){
+  const id=[myUid,otherUid].sort().join("_");
+  try{const names={};names[myUid]=myName;names[otherUid]=otherName;await setDoc(doc(db,"chats",id),{members:[myUid,otherUid].sort(),names},{merge:true});}
+  catch(e){console.log(e);alert("Chat nahi khuli. Internet check karo.");return;}
+  clearSearch();clearReply();stickBottom=true;csQuery="";csInput.value="";csbar.style.display="none";
+  mode="private";privId=id;privOther=otherUid;privIsGroup=false;privMembers=[];
+  subscribePriv(id);setHeader("private",otherName,otherUid);
+  partnerPresence=null;if(unsubPresence)unsubPresence();
+  unsubPresence=onSnapshot(doc(db,"presence",otherUid),snap=>{partnerPresence=snap.exists()?snap.data({serverTimestamps:"estimate"}):null;refreshSub();},err=>console.log(err));
+  contacts.style.display="none";home.style.display="none";chat.style.display="flex";renderMessages();
+}
+
+function membersLine(c){return(c.members||[]).map(u=>u===myUid?"Aap":nameOf(u,c)).join(", ");}
+function openGroupChat(c){
+  clearSearch();clearReply();stickBottom=true;csQuery="";csInput.value="";csbar.style.display="none";
+  mode="private";privId=c.id;privOther="";privIsGroup=true;privMembers=(c.members||[]).slice();
+  if(unsubPresence){unsubPresence();unsubPresence=null;}partnerPresence=null;
+  subscribePriv(c.id);setHeader("gchat",c.groupName||"Group",c.id,membersLine(c));
+  contacts.style.display="none";newgroup.style.display="none";home.style.display="none";chat.style.display="flex";renderMessages();
+}
+
+function openUserInfo(uid){
+  const u=allUsers.find(x=>x.uid===uid);
+  if(!u){toast("User nahi mila");return;}
+  openPanel("User Info",`
+    <div style="text-align:center;padding:16px">
+      <div class="avatar letter bigav" id="uiAv" style="margin:0 auto 10px">${(u.name||"?").charAt(0).toUpperCase()}</div>
+      <div style="font-size:20px;font-weight:bold">${esc(u.name||"Naam nahi")}</div>
+      <div style="color:var(--sub);font-size:14px;margin-top:4px">${esc(u.about||"Mera Chat par hai")}</div>
+      <button class="btn-primary" style="margin-top:14px;padding:10px 18px;background:#008069;color:#fff;border:none;border-radius:10px;font-size:15px" onclick="closePanel();openPrivate('${u.uid}','${esc(u.name||"Dost")}')">💬 Message</button>
+    </div>
+  `);
+  const el=$("uiAv");if(el)setAvatar(el,u.uid,u.name);
+}
+window.openUserInfo=openUserInfo;
+window.openPrivate=openPrivate;
+
+// ---- AUTH ----
+function setMode(signup){
+  signupMode=signup;authTitle.textContent=signup?"Naya account":"Login";authBtn.textContent=signup?"Account banao":"Login";
+  toggleMode.textContent=signup?"Pehle se account hai? Login karo":"Naya account banao";
+  nameInput.style.display=signup?"block":"none";passInput.autocomplete=signup?"new-password":"current-password";authError.textContent="";
+}
+function niceError(e){
+  const c=(e&&e.code)||"";
+  if(c==="auth/email-already-in-use")return"Ye email pehle se registered hai. Login karo.";
+  if(c==="auth/invalid-email")return"Email sahi nahi hai.";
+  if(c==="auth/weak-password")return"Password kam se kam 6 akshar ka rakho.";
+  if(c==="auth/invalid-credential"||c==="auth/wrong-password"||c==="auth/user-not-found")return"Email ya password galat hai.";
+  if(c==="auth/network-request-failed")return"Internet check karo.";
+  if(c==="auth/too-many-requests")return"Bahut koshish ho gayi, thodi der baad try karo.";
+  return"Kuch gadbad hui: "+c;
+}
+toggleMode.addEventListener("click",()=>setMode(!signupMode));
+authBtn.addEventListener("click",async()=>{
+  const email=emailInput.value.trim(),pass=passInput.value,name=nameInput.value.trim();authError.textContent="";
+  if(!email||!pass){authError.textContent="Email aur password likho.";return;}
+  if(signupMode&&!name){authError.textContent="Apna naam likho.";return;}
+  authBtn.disabled=true;
+  try{
+    if(signupMode){signupName=name;const cred=await createUserWithEmailAndPassword(auth,email,pass);await updateProfile(cred.user,{displayName:name});myName=name;saveProfile(cred.user.uid,name);updateRow();}
+    else await signInWithEmailAndPassword(auth,email,pass);
+  }catch(e){signupName="";authError.textContent=niceError(e);}
+  authBtn.disabled=false;
+});
+
+// ---- MENU / THEME / PROFILE ----
+function closeMenu(){menuEl.style.display="none";menuBackdrop.style.display="none";}
+$("menuBtn").addEventListener("click",()=>{menuEl.style.display="block";menuBackdrop.style.display="block";});
+menuBackdrop.addEventListener("click",closeMenu);
+$("themeBtn").addEventListener("click",()=>{darkMode=!darkMode;localStorage.setItem("mc_dark",darkMode?"1":"0");document.body.classList.toggle("dark",darkMode);applyWp();});
+$("menuTheme").addEventListener("click",()=>{closeMenu();$("themeBtn").click();toast(darkMode?"Dark mode ON":"Light mode ON");});
+
+$("menuWall").addEventListener("click",()=>{
+  closeMenu();
+  const wps=["#efeae2","#e5ddd5","#d9fdd3","#fff3e0","#e3f2fd"];
+  openPanel("Wallpaper",`<div style="padding:14px;text-align:center">${wps.map(c=>`<span class="wpdot" style="background:${c}" onclick="setWp('${c}')"></span>`).join("")}<p style="font-size:13px;color:var(--sub);margin-top:10px">Light mode me wallpaper dikhega</p></div>`);
+});
+window.setWp=c=>{wpColor=c;localStorage.setItem("mc_wp",c);darkMode=false;localStorage.setItem("mc_dark","0");document.body.classList.remove("dark");applyWp();closePanel();};
+
+$("menuStarred").addEventListener("click",()=>{
+  closeMenu();
+  const arr=Object.values(stars).sort((a,b)=>(b.at||0)-(a.at||0));
+  if(arr.length===0)return openPanel("Starred Messages",`<div class="emptynote">Koi starred message nahi hai. Message par long-press karke ⭐ Star dabao.</div>`);
+  openPanel("Starred Messages",arr.map(s=>`<div class="pitem" style="display:block"><b>${esc(s.name||"Dost")}</b><div style="margin-top:4px">${esc(s.text||"📷 Photo")}</div><small style="color:var(--sub)">${s.time||""}</small></div>`).join(""));
+});
+
+$("menuArchived").addEventListener("click",()=>{
+  closeMenu();
+  const keys=Object.keys(prefs.archived).filter(k=>prefs.archived[k]);
+  if(keys.length===0)return openPanel("Archived Chats",`<div class="emptynote">Koi archived chat nahi hai. Chat ke ⋮ menu se Archive karo.</div>`);
+  let html="";
+  chatsList.forEach(c=>{const key=chatKeyOf(c);if(!prefs.archived[key])return;
+    const isG=c.isGroup===true,otherUid=isG?c.id:(c.members||[]).find(u=>u!==myUid);
+    const name=isG?(c.groupName||"Group"):nameOf(otherUid,c);
+    html+=`<div class="pitem" onclick="unarchiveOpen('${key}',${isG?"true":"false"},'${otherUid||""}','${esc(name)}')">📦 ${esc(name)}</div>`;
+  });
+  openPanel("Archived Chats",html||`<div class="emptynote">Koi archived chat nahi.</div>`);
+});
+window.unarchiveOpen=(key,isG,uid,name)=>{delete prefs.archived[key];savePrefs();closePanel();renderChatList();if(isG){const c=rawChats.find(x=>chatKeyOf(x)===key);if(c)openGroupChat(c);}else if(uid)openPrivate(uid,name);};
+
+function paintProfileAvatar(){setAvatar(profAvatar,myUid,myName);$("profRemove").style.display=myPhoto?"block":"none";}
+function loadImg(file){return new Promise((res,rej)=>{const url=URL.createObjectURL(file);const img=new Image();img.onload=()=>{URL.revokeObjectURL(url);res(img);};img.onerror=()=>{URL.revokeObjectURL(url);rej(new Error("img"));};img.src=url;});}
+async function makeDp(file){
+  const img=await loadImg(file);const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height;
+  const side=Math.min(w,h),sx=Math.round((w-side)/2),sy=Math.round((h-side)/2);
+  const canvas=document.createElement("canvas");canvas.width=192;canvas.height=192;
+  const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,192,192);ctx.drawImage(img,sx,sy,side,side,0,0,192,192);
+  let q=0.8,data=canvas.toDataURL("image/jpeg",q);
+  while(data.length>40000&&q>0.4){q=Math.round((q-0.1)*10)/10;data=canvas.toDataURL("image/jpeg",q);}
+  if(data.length>55000)throw new Error("big");return data;
+}
+async function saveDp(data){
+  try{await setDoc(doc(db,"users",myUid),{uid:myUid,photo:data},{merge:true});}catch(e){console.log(e);toast("Photo save nahi hui. Internet check karo.");return;}
+  myPhoto=data;paintProfileAvatar();toast(data?"Photo lag gayi ✓":"Photo hat gayi");
+}
+function pickDp(){if(myUid!=="")$("dpInput").click();}
+profAvatar.addEventListener("click",pickDp);$("profCam").addEventListener("click",pickDp);
+$("profRemove").addEventListener("click",()=>{if(myPhoto)saveDp("");});
+$("dpInput").addEventListener("change",async()=>{
+  const inp=$("dpInput"),f=inp.files&&inp.files[0];inp.value="";if(!f)return;
+  if(!/^image\//.test(f.type))return toast("Sirf photo chuno");
+  toast("Photo lag rahi hai...");let data;
+  try{data=await makeDp(f);}catch(e){toast("Ye photo nahi khuli. Dusri try karo.");return;}
+  await saveDp(data);
+});
+function openProfile(){
+  profName.value=myName;profAbout.value=myAbout;paintProfileAvatar();
+  profEmail.textContent=(auth.currentUser&&auth.currentUser.email)||"";profMsg.textContent="";
+  home.style.display="none";profile.style.display="flex";
+}
+$("menuProfile").addEventListener("click",()=>{closeMenu();openProfile();});
+$("profileBack").addEventListener("click",()=>{profile.style.display="none";home.style.display="flex";});
+profSave.addEventListener("click",async()=>{
+  const name=profName.value.trim(),about=profAbout.value.trim();
+  if(!name){profMsg.style.color="#d93025";profMsg.textContent="Naam khaali nahi ho sakta.";return;}
+  profSave.disabled=true;profMsg.textContent="";
+  try{await updateProfile(auth.currentUser,{displayName:name});await setDoc(doc(db,"users",myUid),{uid:myUid,name,about},{merge:true});myName=name;myAbout=about;paintProfileAvatar();profMsg.style.color="#008069";profMsg.textContent="Save ho gaya ✓";}
+  catch(e){console.log(e);profMsg.style.color="#d93025";profMsg.textContent="Save nahi hua. Internet check karo.";}
+  profSave.disabled=false;
+});
+$("menuLogout").addEventListener("click",async()=>{
+  closeMenu();if(!confirm("Logout karna hai?"))return;
+  try{await setDoc(doc(db,"presence",myUid),{online:false,lastSeen:serverTimestamp()},{merge:true});}catch(e){}
+  signOut(auth);
+});
+
+searchBox.addEventListener("input",()=>{searchText=searchBox.value;renderChatList();});
+contactSearch.addEventListener("input",renderContacts);
+$("groupRow").addEventListener("click",()=>{clearSearch();clearReply();stickBottom=true;mode="group";stopPrivate();setHeader("group");home.style.display="none";chat.style.display="flex";renderMessages();});
+$("backBtn").addEventListener("click",()=>{chat.style.display="none";home.style.display="flex";resetVoice();closeEmoji();stopPrivate();clearReply();closeSheet();csbar.style.display="none";csQuery="";});
+$("fab").addEventListener("click",()=>{home.style.display="none";contactSearch.value="";contacts.style.display="flex";renderContacts();});
+$("contactsBack").addEventListener("click",()=>{contacts.style.display="none";home.style.display="flex";});
+
+// ---- IN-CHAT SEARCH ----
+$("chatSearchBtn").addEventListener("click",()=>{
+  if(csbar.style.display==="flex"){csbar.style.display="none";csQuery="";csInput.value="";renderMessages();}
+  else{csbar.style.display="flex";csInput.focus();}
+});
+csInput.addEventListener("input",()=>{csQuery=csInput.value.trim();renderMessages();});
+$("csClose").addEventListener("click",()=>{csbar.style.display="none";csQuery="";csInput.value="";renderMessages();});
+
+// ---- ATTACH SHEET (Camera/Gallery/Location/Contact) ----
+attachBtn.addEventListener("click",()=>{
+  if(myUid==="")return;
+  openPanel("Share",`
+    <div class="pitem" onclick="closePanel();cameraInput.click()">📷 Camera</div>
+    <div class="pitem" onclick="closePanel();fileInput.click()">🖼️ Gallery</div>
+    <div class="pitem" onclick="closePanel();sendLocation()">📍 Location</div>
+    <div class="pitem" onclick="closePanel();sendContact()">👤 Contact</div>
+  `);
+});
+window.sendLocation=()=>{
+  if(!navigator.geolocation)return toast("Location support nahi hai");
+  toast("Location nikal rahi hai...");
+  navigator.geolocation.getCurrentPosition(pos=>{
+    const lat=pos.coords.latitude.toFixed(6),lng=pos.coords.longitude.toFixed(6);
+    postMessage("📍 Location: "+lat+", "+lng+"\nhttps://maps.google.com/?q="+lat+","+lng,{});
+  },err=>toast("Location nahi mili"),{timeout:8000});
+};
+window.sendContact=()=>{
+  const em=(auth.currentUser&&auth.currentUser.email)||"";
+  postMessage("👤 Contact: "+myName+"\nAbout: "+(myAbout||"-")+"\nEmail: "+em,{});
+};
+
+// ---- EMOJI ----
+const EMOJI_TABS=[
+  {icon:"🕘",list:""},
+  {icon:"😀",list:"😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 🙃 😉 😌 😍 🥰 😘 😗 😙 😚 😋 😛 😝 😜 🤪 🤨 🧐 🤓 😎 🤩 🥳 😏 😒 😞 😔 😟 😕 🙁 ☹️ 😣 😖 😫 😩 🥺 😢 😭 😤 😠 😡 🤬 🤯 😳 🥵 🥶 😱 😨 😰 😥 😓 🤗 🤔 🤭 🤫 🤥 😶 😐 😑 😬 🙄 😯 😦 😧 😮 😲 😴 🤤 😪 😵 🤐 🥴 🤢 🤮 🤧 😷 🤒 🤕 🤑 🤠 😈 👿 👹 👺 🤡 💩 👻 💀 ☠️ 👽 👾 🤖 🎃"},
+  {icon:"👋",list:"👋 🤚 🖐️ ✋ 🖖 👌 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 🖕 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💅 🤳 💪 👂 👃 🧠 🦷 👀 👁️ 👅 👄 💋 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🙍 🙎 🙅 🙆 💁 🙋 🤦 🤷 💆 💇 🚶 🏃 💃 🕺 👯 🧘"},
+  {icon:"❤️",list:"❤️ 🧡 💛 💚 💙 💜 🖤 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💟 ☮️ ✝️ ☪️ 🕉️ ☸️ ✡️ 🔯 ☯️ ♈ ♉ ♊ ♋ ♌ ♍ ♎ ♏ ♐ ♑ ♒ ♓ 💯 💢 💥 💫 💦 💨 💬 💭 💤 ✅ ❌ ❎ ⭕ ❗ ❓ ❕ ❔ ‼️ ⁉️ ⚠️ 🔞 🔔 🔕 ✨ ⭐ 🌟 🔥 🎉 🎊"},
+  {icon:"🐶",list:"🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐒 🐔 🐧 🐦 🐤 🦆 🦅 🦉 🦇 🐺 🐗 🐴 🦄 🐝 🐛 🦋 🐌 🐞 🐜 🐢 🐍 🦎 🐙 🦑 🦀 🐠 🐟 🐬 🐳 🐋 🦈 🐊 🐅 🐆 🦓 🦍 🐘 🦏 🐪 🐫 🦒 🐃 🐂 🐄 🐎 🐖 🐏 🐑 🐐 🦌 🐕 🐩 🐈 🐓 🦃 🐇 🐁 🐀 🌵 🎄 🌲 🌳 🌴 🌱 🌿 ☘️ 🍀 🍁 🍂 🍃 🌺 🌻 🌹 🌷 🌼 🌸 💐 🍄 🌍 🌙 ☀️ ⛅ ☁️ ⚡ ❄️ ☔ 🌈"},
+  {icon:"🍔",list:"🍏 🍎 🍐 🍊 🍋 🍌 🍉 🍇 🍓 🍈 🍒 🍑 🍍 🥥 🥝 🍅 🍆 🥑 🥦 🥒 🌽 🥕 🥔 🍠 🥐 🍞 🥖 🧀 🥚 🍳 🥞 🥓 🥩 🍗 🍖 🌭 🍔 🍟 🍕 🥪 🌮 🌯 🥙 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍘 🍥 🍢 🍡 🍧 🍨 🍦 🥧 🍰 🎂 🍮 🍭 🍬 🍫 🍿 🍩 🍪 🌰 🥜 🍯 🥛 🍼 ☕ 🍵 🥤 🍶 🍺 🍻 🥂 🍷 🥃 🍸 🍹 🍾"},
+  {icon:"⚽",list:"⚽ 🏀 🏈 ⚾ 🎾 🏐 🏉 🎱 🏓 🏸 🥊 🥋 ⛳ 🎣 🎿 🏂 🏆 🥇 🥈 🥉 🏅 🎮 🎲 🎯 🎳 🎰 🎨 🎬 🎤 🎧 🎼 🎹 🥁 🎷 🎺 🎸 🎻 📱 ☎️ 💻 ⌚ 📷 📸 📹 🎥 📺 📻 🔋 🔌 💡 🔦 💰 💵 💳 💎 🔧 🔨 🔑 🚪 🎁 🎈 🎀 📦 ✉️ 📌 📎 ✂️ 📝 📚 📖 🔒 🔓"},
+  {icon:"🚗",list:"🚗 🚕 🚙 🚌 🚎 🚓 🚑 🚒 🚐 🚚 🚛 🚜 🛵 🚲 🛴 🚨 🚔 🚍 🚘 🚖 🚡 🚠 🚟 🚃 🚋 🚞 🚝 🚄 🚅 🚈 🚂 🚆 🚇 🚊 🚉 ✈️ 🛫 🛬 💺 🚁 🚀 ⛵ 🚤 🚢 ⚓ 🚧 ⛽ 🚏 🚦 🚥 🗿 🗽 🗼 🏰 🏯 🎡 🎢 🎠 ⛲ ⛱️ 🌋 ⛰️ 🗻 ⛺ 🏠 🏡 🏢 🏥 🏦 🏨 🏪 🏫 🏭 ⛪ 🕌 🕍 🌅 🌄 🌆 🌃 🌉"}
+];
+function recentEmoji(){try{const r=JSON.parse(localStorage.getItem("emo_recent")||"[]");return Array.isArray(r)?r:[];}catch(e){return[];}}
+function addRecent(e){const r=recentEmoji().filter(x=>x!==e);r.unshift(e);try{localStorage.setItem("emo_recent",JSON.stringify(r.slice(0,24)));}catch(x){}}
+function caretRange(){const v=box.value;let a=box.selectionStart,b=box.selectionEnd;if(typeof a!=="number"||typeof b!=="number"){a=v.length;b=v.length;}return{a:Math.min(a,v.length),b:Math.min(b,v.length)};}
+function setCaret(pos){try{box.setSelectionRange(pos,pos);}catch(e){}}
+function insertEmoji(e){const v=box.value,c=caretRange();if(v.length-(c.b-c.a)+e.length>2000)return;box.value=v.slice(0,c.a)+e+v.slice(c.b);setCaret(c.a+e.length);addRecent(e);onBoxInput();}
+function lastGraphemeLen(str){if(typeof Intl!=="undefined"&&Intl.Segmenter){const segs=Array.from(new Intl.Segmenter(undefined,{granularity:"grapheme"}).segment(str));if(segs.length)return segs[segs.length-1].segment.length;}const pts=Array.from(str);let n=pts.pop().length;if(pts.length&&pts[pts.length-1]==="\uFE0F")n+=1;return n;}
+function emojiBackspace(){const v=box.value,c=caretRange();let pos;if(c.a!==c.b){box.value=v.slice(0,c.a)+v.slice(c.b);pos=c.a;}else if(c.a>0){const before=v.slice(0,c.a);const cut=lastGraphemeLen(before);box.value=before.slice(0,before.length-cut)+v.slice(c.a);pos=c.a-cut;}else return;setCaret(pos);onBoxInput();}
+function renderEmoji(){
+  emojiTabs.innerHTML="";
+  EMOJI_TABS.forEach((t,i)=>{const tab=document.createElement("span");tab.className="etab"+(i===emojiTab?" on":"");tab.textContent=t.icon;tab.addEventListener("click",()=>{emojiTab=i;renderEmoji();});emojiTabs.appendChild(tab);});
+  const back=document.createElement("span");back.id="emojiBack";back.textContent="⌫";back.addEventListener("click",emojiBackspace);emojiTabs.appendChild(back);
+  emojiGrid.innerHTML="";
+  const items=emojiTab===0?recentEmoji():EMOJI_TABS[emojiTab].list.split(" ");
+  if(items.length===0){const note=document.createElement("div");note.className="emonote";note.textContent="Abhi koi recent emoji nahi";emojiGrid.appendChild(note);}
+  items.forEach(e=>{const el=document.createElement("span");el.className="emo";el.textContent=e;el.addEventListener("click",()=>insertEmoji(e));emojiGrid.appendChild(el);});
+  emojiGrid.scrollTop=0;
+}
+function openEmoji(){emojiTab=recentEmoji().length>0?0:1;renderEmoji();emojiPanel.style.display="flex";emojiBtn.textContent="⌨️";box.blur();list.scrollTop=list.scrollHeight;}
+function closeEmoji(){emojiPanel.style.display="none";emojiBtn.textContent="😊";}
+
+// ---- GROUPS ----
+function ngUpdateCount(){const n=Object.keys(ngSelected).filter(u=>ngSelected[u]).length;ngCount.textContent=n===0?"Members chuno":n+" chune";}
+function renderNg(){
+  ngList.innerHTML="";const q=ngSearch.value.trim().toLowerCase();
+  const have=ngMode==="add"?(privMembers||[]):[];
+  allUsers.filter(u=>{if(have.indexOf(u.uid)>=0)return false;return q===""||(u.name||"").toLowerCase().indexOf(q)>=0;}).forEach(u=>{
+    const row=document.createElement("div");row.className="row";
+    const av=document.createElement("div");av.className="avatar letter";setAvatar(av,u.uid,u.name);
+    const txt=document.createElement("div");txt.className="rowtext";
+    const nm=document.createElement("b");nm.textContent=u.name||"Naam nahi";nm.style.fontSize="17px";txt.appendChild(nm);
+    const chk=document.createElement("span");chk.className="chk"+(ngSelected[u.uid]?" on":"");chk.textContent=ngSelected[u.uid]?"✓":"";
+    row.appendChild(av);row.appendChild(txt);row.appendChild(chk);
+    row.addEventListener("click",()=>{ngSelected[u.uid]=!ngSelected[u.uid];chk.className="chk"+(ngSelected[u.uid]?" on":"");chk.textContent=ngSelected[u.uid]?"✓":"";ngUpdateCount();});
+    ngList.appendChild(row);
+  });
+}
+function openNewGroup(){
+  if(allUsers.length===0)return toast("Abhi koi dost nahi hai");
+  ngMode="create";$("ngTitle").textContent="Naya group";$("ngNameBox").style.display="";
+  ngSelected={};ngName.value="";ngSearch.value="";ngUpdateCount();renderNg();
+  contacts.style.display="none";newgroup.style.display="flex";
+}
+async function createGroup(){
+  if(ngCreating)return;const name=ngName.value.trim(),sel=Object.keys(ngSelected).filter(u=>ngSelected[u]);
+  if(!name)return toast("Group ka naam likho");if(sel.length===0)return toast("Kam se kam 1 dost chuno");
+  ngCreating=true;const members=[myUid].concat(sel).sort(),names={},unread={};
+  members.forEach(u=>{names[u]=u===myUid?myName:nameOf(u);unread[u]=u===myUid?0:1;});
+  const ref=doc(collection(db,"chats"));
+  try{await setDoc(ref,{isGroup:true,groupName:name,admin:myUid,members,names,unread,lastText:"👥 "+myName+" ne group banaya",lastUid:"",lastName:myName,lastTime:serverTimestamp()});}
+  catch(e){console.log(e);ngCreating=false;return alert("Group nahi bana. Internet check karo.");}
+  ngCreating=false;openGroupChat({id:ref.id,isGroup:true,groupName:name,members,names});
+}
+$("newGroupRow").addEventListener("click",openNewGroup);
+$("ngBack").addEventListener("click",()=>{newgroup.style.display="none";if(ngMode==="add"){ginfo.style.display="flex";renderGinfo();}else contacts.style.display="flex";});
+ngSearch.addEventListener("input",renderNg);
+$("ngCreate").addEventListener("click",()=>{if(ngMode==="add")addMembers();else createGroup();});
+
+function curGroup(){return rawChats.find(c=>c.id===privId&&c.isGroup===true);}
+function sysMsg(text){return{text,name:myName,uid:myUid,time:serverTimestamp(),system:true};}
+function lastInfo(text){return{lastText:text,lastUid:"",lastName:myName,lastTime:serverTimestamp()};}
+function showHomeFromGroup(){ginfo.style.display="none";newgroup.style.display="none";contacts.style.display="none";chat.style.display="none";home.style.display="flex";resetVoice();closeEmoji();stopPrivate();clearReply();closeSheet();giEditing=false;ngMode="create";}
+function bounceFromGroup(){showHomeFromGroup();toast("Aap ab is group mein nahi hain");}
+function syncGroupState(){
+  if(mode!=="private"||!privIsGroup||leavingGroup)return;
+  const c=curGroup();if(!c)return bounceFromGroup();
+  privMembers=(c.members||[]).slice();setHeader("gchat",c.groupName||"Group",c.id,membersLine(c));
+  if(ginfo.style.display==="flex")renderGinfo();
+}
+function renderGinfo(){
+  const c=curGroup();if(!c)return;const isAdmin=c.admin===myUid,members=(c.members||[]).slice();
+  $("giAvatar").style.background=colorFor(c.id);$("giName").textContent=c.groupName||"Group";
+  $("giSub").textContent="Group · "+members.length+" members";
+  $("giEdit").style.display=(isAdmin&&!giEditing)?"block":"none";giEditBox.style.display=(isAdmin&&giEditing)?"flex":"none";
+  $("giAdd").style.display=isAdmin?"flex":"none";$("giCount").textContent=members.length+" members";
+  giList.innerHTML="";
+  members.sort((a,b)=>a===myUid?-1:b===myUid?1:nameOf(a,c).localeCompare(nameOf(b,c)));
+  members.forEach(u=>{
+    const row=document.createElement("div");row.className="row";
+    const av=document.createElement("div");av.className="avatar letter";const nm=u===myUid?"Aap":nameOf(u,c);setAvatar(av,u,nm);
+    const txt=document.createElement("div");txt.className="rowtext";const b=document.createElement("b");b.textContent=nm;b.style.fontSize="17px";txt.appendChild(b);
+    row.appendChild(av);row.appendChild(txt);
+    if(u===c.admin){const tag=document.createElement("span");tag.className="admintag";tag.textContent="Group admin";row.appendChild(tag);}
+    else if(isAdmin){const x=document.createElement("span");x.className="gx";x.textContent="✕";x.addEventListener("click",()=>removeMember(u));row.appendChild(x);}
+    giList.appendChild(row);
+  });
+}
+function openGinfo(){if(mode!=="private"||!privIsGroup||!curGroup())return;resetVoice();closeEmoji();giEditing=false;chat.style.display="none";ginfo.style.display="flex";renderGinfo();}
+function closeGinfo(){ginfo.style.display="none";chat.style.display="flex";giEditing=false;renderMessages();}
+async function saveGroupName(){
+  const c=curGroup();if(!c||c.admin!==myUid)return;const name=giNameInput.value.trim();
+  if(!name)return toast("Naam khaali nahi ho sakta");
+  if(name===c.groupName){giEditing=false;renderGinfo();return;}
+  const text=myName+' ne group ka naam badal kar "'+name+'" kar diya';
+  try{const batch=writeBatch(db);batch.set(doc(collection(db,"chats",privId,"messages")),sysMsg(text));batch.update(doc(db,"chats",privId),Object.assign({groupName:name},lastInfo(text)));await batch.commit();}
+  catch(e){toast("Naam nahi badla. Internet check karo.");return;}
+  giEditing=false;renderGinfo();
+}
+async function removeMember(uid){
+  const c=curGroup();if(!c||c.admin!==myUid||uid===myUid)return;const nm=nameOf(uid,c);
+  if(!confirm(nm+" ko group se hatana hai?"))return;
+  const text=myName+" ne "+nm+" ko hataya";
+  try{const batch=writeBatch(db);batch.set(doc(collection(db,"chats",privId,"messages")),sysMsg(text));batch.update(doc(db,"chats",privId),Object.assign({members:(c.members||[]).filter(u=>u!==uid)},lastInfo(text)));await batch.commit();}
+  catch(e){toast("Hata nahi paye. Internet check karo.");}
+}
+function openAddMembers(){
+  const c=curGroup();if(!c||c.admin!==myUid)return;
+  const free=allUsers.filter(u=>(c.members||[]).indexOf(u.uid)<0);
+  if(free.length===0)return toast("Sabhi dost pehle se group mein hain");
+  ngMode="add";$("ngTitle").textContent="Member jodo";$("ngNameBox").style.display="none";
+  ngSelected={};ngSearch.value="";ngUpdateCount();renderNg();ginfo.style.display="none";newgroup.style.display="flex";
+}
+async function addMembers(){
+  const c=curGroup();if(!c||c.admin!==myUid||ngCreating)return;
+  const sel=Object.keys(ngSelected).filter(u=>ngSelected[u]&&(c.members||[]).indexOf(u)<0);
+  if(sel.length===0)return toast("Kam se kam 1 dost chuno");
+  if((c.members||[]).length+sel.length>50)return toast("Group mein 50 se zyada members nahi ho sakte");
+  ngCreating=true;const text=myName+" ne "+sel.map(u=>nameOf(u)).join(", ")+" ko add kiya";
+  const upd=Object.assign({members:(c.members||[]).concat(sel).sort()},lastInfo(text));
+  sel.forEach(u=>{upd["names."+u]=nameOf(u);upd["unread."+u]=1;});
+  try{const batch=writeBatch(db);batch.set(doc(collection(db,"chats",privId,"messages")),sysMsg(text));batch.update(doc(db,"chats",privId),upd);await batch.commit();}
+  catch(e){ngCreating=false;toast("Member nahi jude. Internet check karo.");return;}
+  ngCreating=false;ngMode="create";newgroup.style.display="none";ginfo.style.display="flex";renderGinfo();
+}
+async function leaveGroup(){
+  const c=curGroup();if(!c)return;if(!confirm("Group chhodna hai?"))return;
+  const rest=(c.members||[]).filter(u=>u!==myUid),text=myName+" ne group chhod diya";
+  const upd=Object.assign({members:rest},lastInfo(text));
+  if(c.admin===myUid&&rest.length>0)upd.admin=rest[0];
+  leavingGroup=true;
+  try{const batch=writeBatch(db);batch.set(doc(collection(db,"chats",privId,"messages")),sysMsg(text));batch.update(doc(db,"chats",privId),upd);await batch.commit();}
+  catch(e){leavingGroup=false;toast("Group nahi chhoda. Internet check karo.");return;}
+  showHomeFromGroup();leavingGroup=false;toast("Aapne group chhod diya");
+}
+chatAvatar.addEventListener("click",()=>{
+  if(mode!=="private")return;
+  if(privIsGroup)openGinfo();
+  else if(privOther!==""){const ph=photoOf(privOther);if(ph)openViewer(ph);else openUserInfo(privOther);}
+});
+$("chatTitleBox").addEventListener("click",()=>{
+  if(mode==="private"){
+    if(privIsGroup)openGinfo();
+    else if(privOther!=="")openUserInfo(privOther);
+  }
+});
+$("giBack").addEventListener("click",closeGinfo);
+$("giEdit").addEventListener("click",()=>{const c=curGroup();if(!c||c.admin!==myUid)return;giEditing=true;giNameInput.value=c.groupName||"";renderGinfo();});
+$("giNameSave").addEventListener("click",saveGroupName);
+$("giNameCancel").addEventListener("click",()=>{giEditing=false;renderGinfo();});
+$("giAdd").addEventListener("click",openAddMembers);
+$("giLeave").addEventListener("click",leaveGroup);
+
+// ---- POSTING ----
+async function postMessage(text,extra){
+  stickBottom=true;
+  try{
+    if(mode==="group"){await addDoc(collection(db,"messages"),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));}
+    else{
+      const preview=extra.image?(text==="📷 Photo"?text:"📷 "+text):text;
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",privId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
+      const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      if(privIsGroup){privMembers.forEach(u=>{if(u!==myUid)upd["unread."+u]=increment(1);});}
+      else upd["unread."+privOther]=increment(1);
+      batch.update(doc(db,"chats",privId),upd);
+      await batch.commit();
+    }
+  }catch(e){console.log(e);alert("Message nahi gaya. Internet check karo.");}
+}
+async function send(){
+  const text=box.value.trim();if(text===""||myUid==="")return;
+  box.value="";sendBtn.textContent="🎤";
+  const extra=replyingTo?{replyTo:replyingTo}:{};clearReply();await postMessage(text,extra);
+}
+
+// ---- FORWARD ----
+window.startForward=m=>{
+  closeSheet();forwardingMsg=m;
+  let html="";
+  if(chatsList.length===0)html+=`<div class="emptynote">Pehle kisi dost ya group se chat karo.</div>`;
+  chatsList.forEach(c=>{
+    const isG=c.isGroup===true,otherUid=isG?c.id:(c.members||[]).find(u=>u!==myUid);
+    if(!otherUid)return;
+    const name=isG?(c.groupName||"Group"):nameOf(otherUid,c);
+    html+=`<div class="pitem" onclick="doForward('${c.id}',${isG},"${otherUid}")">${isG?"👥":"👤"} ${esc(name)}</div>`;
+  });
+  if(allUsers.length>0){
+    html+=`<div class="sectionlabel">Dost</div>`;
+    allUsers.forEach(u=>{html+=`<div class="pitem" onclick="doForward('${[myUid,u.uid].sort().join("_")}',false,'${u.uid}')">👤 ${esc(u.name||"Dost")}</div>`;});
+  }
+  openPanel("Forward to",html);
+};
+window.doForward=async(chatId,isG,otherUid)=>{
+  const m=forwardingMsg;if(!m)return;closePanel();
+  const extra={};
+  if(m.image){extra.image=m.image;extra.iw=m.iw||0;extra.ih=m.ih||0;}
+  if(m.audio){extra.audio=m.audio;extra.dur=m.dur||0;}
+  const text=m.deleted?"🚫 Deleted":(m.text||"");
+  const preview=extra.image?(text==="📷 Photo"?text:"📷 "+text):(extra.audio?"🎤 Voice message":text);
+  try{
+    if(isG||String(chatId).includes("_")===false){
+      // group chat id without underscore? use isG flag
+    }
+    if(isG){
+      const members=(rawChats.find(c=>c.id===chatId)||{}).members||[];
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",chatId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
+      const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      members.forEach(u=>{if(u!==myUid)upd["unread."+u]=increment(1);});
+      batch.update(doc(db,"chats",chatId),upd);
+      await batch.commit();
+    }else{
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",chatId,"messages")),Object.assign({text,name:myName,uid:myUid,time:serverTimestamp()},extra));
+      const upd={lastText:preview.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp(),["unread."+otherUid]:increment(1)};
+      batch.update(doc(db,"chats",chatId),upd);
+      await batch.commit();
+    }
+    toast("Forward ho gaya ✓");
+  }catch(e){console.log(e);toast("Forward nahi hua");}
+};
+
+// ---- VOICE / IMAGE ----
+function fmtDur(sec){const t=Math.max(0,Math.floor(sec||0));return Math.floor(t/60)+":"+(t%60<10?"0":"")+(t%60);}
+function paintVoice(id){
+  const ui=voiceUI[id];if(!ui)return;
+  const on=player&&player.id===id,a=on?player.audio:null,cur=on?(a.currentTime||0):0;
+  ui.btn.textContent=(on&&!a.paused)?"⏸":"▶";
+  ui.fill.style.width=(ui.dur?Math.min(100,cur/ui.dur*100):0)+"%";
+  ui.time.textContent=(on&&cur>0)?fmtDur(cur):fmtDur(ui.dur);
+}
+function stopPlayer(){if(!player)return;const old=player;player=null;try{old.audio.pause();}catch(e){}paintVoice(old.id);}
+function playMsg(m){
+  if(player&&player.id===m.id){if(player.audio.paused)player.audio.play().catch(()=>toast("Voice play nahi hui"));else player.audio.pause();paintVoice(m.id);return;}
+  stopPlayer();const a=new Audio(m.audio);player={id:m.id,audio:a};
+  a.addEventListener("timeupdate",()=>paintVoice(m.id));a.addEventListener("play",()=>paintVoice(m.id));a.addEventListener("pause",()=>paintVoice(m.id));
+  a.addEventListener("ended",()=>{if(player&&player.audio===a)player=null;paintVoice(m.id);});
+  a.addEventListener("error",()=>{toast("Voice play nahi hui");if(player&&player.audio===a)player=null;paintVoice(m.id);});
+  const pr=a.play();if(pr&&pr.catch)pr.catch(()=>{toast("Voice play nahi hui");if(player&&player.audio===a)player=null;paintVoice(m.id);});
+  paintVoice(m.id);
+}
+function blobToDataURL(blob){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(fr.result);fr.onerror=()=>rej(new Error("read"));fr.readAsDataURL(blob);});}
+function chatKey(){return mode+":"+(mode==="private"?privId:"");}
+async function startRecording(){
+  if(rec||recStarting||myUid==="")return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==="undefined")return toast("Is phone par voice record nahi ho sakti");
+  stopPlayer();closeEmoji();recStarting=true;let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});}catch(e){recStarting=false;return toast("Mic ki permission chahiye");}
+  recStarting=false;
+  if(chat.style.display==="none"||myUid===""){stream.getTracks().forEach(t=>t.stop());return;}
+  let mime="";["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"].some(t=>{if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t)){mime=t;return true;}return false;});
+  let mr;
+  try{const opts={audioBitsPerSecond:24000};if(mime)opts.mimeType=mime;mr=new MediaRecorder(stream,opts);}
+  catch(e){stream.getTracks().forEach(t=>t.stop());return toast("Is phone par voice record nahi ho sakti");}
+  const r={mr,stream,chunks:[],startedAt:Date.now(),elapsed:0,send:false,timer:null,key:chatKey(),mime:mr.mimeType||mime||"audio/webm"};
+  mr.ondataavailable=e=>{if(e.data&&e.data.size)r.chunks.push(e.data);};mr.onstop=()=>finishRecording(r);
+  try{mr.start();}catch(e){stream.getTracks().forEach(t=>t.stop());return toast("Record shuru nahi hui");}
+  rec=r;recTime.textContent="0:00";inputWrap.style.display="none";recBar.style.display="flex";sendBtn.textContent="➤";
+  r.timer=setInterval(()=>{const ms=Date.now()-r.startedAt;recTime.textContent=fmtDur(ms/1000);if(ms>=MAXSEC*1000){toast(MAXSEC+" second poore ho gaye, bhej diya");stopRecording(true);}},250);
+}
+function stopRecording(send){
+  const r=rec;if(!r)return;rec=null;clearInterval(r.timer);r.elapsed=Date.now()-r.startedAt;r.send=!!send&&r.elapsed>=800;
+  if(send&&!r.send)toast("Thoda lamba bolo, phir bhejo");
+  recBar.style.display="none";inputWrap.style.display="flex";sendBtn.textContent=box.value.trim()===""?"🎤":"➤";
+  if(r.mr.state!=="inactive"){try{r.mr.stop();}catch(e){finishRecording(r);}}else finishRecording(r);
+}
+async function finishRecording(r){
+  r.stream.getTracks().forEach(t=>t.stop());if(!r.send)return;
+  let data="";try{data=await blobToDataURL(new Blob(r.chunks,{type:r.mime}));}catch(e){return toast("Voice save nahi hui");}
+  if(r.chunks.length===0||data.length>590000)return toast("Voice bahut badi hai");
+  if(chat.style.display==="none"||r.key!==chatKey()||myUid==="")return toast("Chat badal gayi, voice nahi bheji");
+  const extra={audio:data,dur:Math.max(1,Math.round(r.elapsed/1000))};
+  if(replyingTo)extra.replyTo=replyingTo;clearReply();await postMessage("🎤 Voice message",extra);
+}
+function resetVoice(){stopRecording(false);stopPlayer();}
+async function compressImage(file){
+  const img=await loadImg(file);let maxSide=900,quality=0.65,out=null;
+  for(let i=0;i<4;i++){
+    const scale=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+    const w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+    const canvas=document.createElement("canvas");canvas.width=w;canvas.height=h;
+    const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
+    out={data:canvas.toDataURL("image/jpeg",quality),w,h};if(out.data.length<350000)return out;
+    maxSide=Math.round(maxSide*0.8);quality=Math.max(0.4,quality-0.08);
+  }
+  if(out.data.length>590000)throw new Error("too big");return out;
+}
+function openPreview(){pvImg.src=pendingImg.data;pvCaption.value="";imgPreview.style.display="flex";}
+function closePreview(){imgPreview.style.display="none";pvImg.src="";pendingImg=null;}
+function openViewer(src){viewerImg.src=src;viewer.style.display="flex";}
+async function sendImage(){
+  if(!pendingImg||myUid==="")return;const img=pendingImg,text=pvCaption.value.trim()||"📷 Photo";
+  closePreview();const extra={image:img.data,iw:img.w,ih:img.h};if(replyingTo)extra.replyTo=replyingTo;clearReply();await postMessage(text,extra);
+}
+async function processImageFile(f){
+  if(!f)return;
+  if(!/^image\//.test(f.type))return toast("Sirf photo chuno");
+  toast("Photo taiyaar ho rahi hai...");
+  try{pendingImg=await compressImage(f);openPreview();}catch(e){console.log(e);toast("Ye photo nahi khuli. Dusri try karo.");}
+}
+fileInput.addEventListener("change",async()=>{const f=fileInput.files&&fileInput.files[0];fileInput.value="";await processImageFile(f);});
+cameraInput.addEventListener("change",async()=>{const f=cameraInput.files&&cameraInput.files[0];cameraInput.value="";await processImageFile(f);});
+pvSend.addEventListener("click",sendImage);
+$("pvClose").addEventListener("click",closePreview);
+pvCaption.addEventListener("keydown",e=>{if(e.key==="Enter")sendImage();});
+$("viewerClose").addEventListener("click",()=>{viewer.style.display="none";viewerImg.src="";});
+viewer.addEventListener("click",e=>{if(e.target===viewer){viewer.style.display="none";viewerImg.src="";}});
+
+// ---- SHEET ACTIONS ----
+function sheetAction(fn){return()=>{if(Date.now()-sheetOpenedAt<500)return;const m=sheetMsg;closeSheet();if(m)fn(m);};}
+$("shReply").addEventListener("click",sheetAction(startReply));
+$("shCopy").addEventListener("click",sheetAction(m=>copyText(m.text||"")));
+$("shStar").addEventListener("click",sheetAction(m=>{
+  if(stars[m.id]){delete stars[m.id];toast("Star hata diya");}
+  else{stars[m.id]={id:m.id,text:m.text||"📷 Photo",name:m.uid===myUid?myName:(m.name||"Dost"),time:formatTime(m.time),at:Date.now()};toast("⭐ Star kar diya");}
+  saveStars();renderMessages();
+}));
+$("shForward").addEventListener("click",sheetAction(m=>startForward(m)));
+$("shDelAll").addEventListener("click",sheetAction(deleteForEveryone));
+$("shDelMe").addEventListener("click",sheetAction(m=>hideMsg(m.id)));
+sheetBackdrop.addEventListener("click",()=>{if(Date.now()-sheetOpenedAt<500)return;closeSheet();});
+$("replyClose").addEventListener("click",clearReply);
+
+// ---- INPUT / SEND / RECORD ----
+sendBtn.addEventListener("click",()=>{
+  if(rec){stopRecording(true);return;}
+  if(box.value.trim()===""){startRecording();return;}
+  send();
+});
+$("recCancel").addEventListener("click",()=>stopRecording(false));
+box.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+function onBoxInput(){
+  sendBtn.textContent=box.value.trim()===""?"🎤":"➤";
+  if(mode==="private"&&privOther!==""&&box.value.trim()!==""&&Date.now()-lastTypingWrite>3000){
+    lastTypingWrite=Date.now();
+    setDoc(doc(db,"presence",myUid),{typingTo:privOther,typingAt:serverTimestamp()},{merge:true}).catch(e=>console.log(e));
+  }
+}
+box.addEventListener("input",onBoxInput);
+box.addEventListener("focus",closeEmoji);
+emojiBtn.addEventListener("click",()=>{if(emojiPanel.style.display==="flex"){closeEmoji();box.focus();}else openEmoji();});
+
+// ---- SCROLL / JUMP ----
+list.addEventListener("scroll",()=>{
+  if(list.scrollHeight-list.scrollTop-list.clientHeight>220){jumpBtn.style.display="flex";}
+  else{jumpBtn.style.display="none";unseenBelow=0;}
+});
+jumpBtn.addEventListener("click",()=>{list.scrollTop=list.scrollHeight;unseenBelow=0;jumpBtn.style.display="none";if(mode==="private")markRead();});
+
+document.addEventListener("visibilitychange",()=>{
+  if(document.visibilityState!=="visible"&&rec){stopRecording(false);toast("Record band ho gayi");}
+  beat(document.visibilityState==="visible");
+});
+setInterval(refreshSub,5000);
+
+// ---- AUTH STATE ----
+onAuthStateChanged(auth,user=>{
+  boot.style.display="none";
+  if(user){
+    myUid=user.uid;myName=user.displayName||signupName||user.email.split("@")[0];
+    loadPrefs();loadTheme();applyWp();
+    authBox.style.display="none";saveProfile(user.uid,myName);startBeat();
+    if(unsubUsers)unsubUsers();
+    unsubUsers=onSnapshot(collection(db,"users"),snapshot=>{
+      const everyone=snapshot.docs.map(d=>d.data());
+      const me=everyone.find(u=>u.uid===myUid);
+      myAbout=(me&&me.about)||"";myPhoto=(me&&me.photo)||"";
+      allUsers=everyone.filter(u=>u.uid&&u.uid!==myUid);
+      allUsers.sort((a,b)=>(a.name||"").localeCompare(b.name||""));
+      renderContacts();renderChatList();
+      if(profile.style.display==="flex")paintProfileAvatar();
+      if(mode==="private"&&!privIsGroup&&privOther!==""&&chat.style.display==="flex")setAvatar(chatAvatar,privOther,nameOf(privOther));
+    },err=>{console.log(err);contactCount.textContent="list nahi khuli";});
+    if(unsubChats)unsubChats();
+    unsubChats=onSnapshot(query(collection(db,"chats"),where("members","array-contains",myUid)),snapshot=>{
+      rawChats=snapshot.docs.map(d=>{const data=d.data({serverTimestamps:"estimate"});data.id=d.id;return data;});
+      chatsList=rawChats.filter(c=>c.lastText);
+      chatsList.sort((a,b)=>{
+        const ka=chatKeyOf(a),kb=chatKeyOf(b);
+        const pa=prefs.pinned[ka]?1:0,pb=prefs.pinned[kb]?1:0;
+        if(pa!==pb)return pb-pa;
+        return millis(b.lastTime)-millis(a.lastTime);
+      });
+      chatsList.forEach(c=>{
+        if(c.lastUid&&c.lastUid!==myUid&&c.lastTime){
+          const lt=millis(c.lastTime),dt=c.delivered&&c.delivered[myUid]?millis(c.delivered[myUid]):0;
+          if(lt>dt&&deliveredSent[c.id]!==lt){deliveredSent[c.id]=lt;const up={};up["delivered."+myUid]=serverTimestamp();updateDoc(doc(db,"chats",c.id),up).catch(e=>console.log(e));}
         }
-        batch.update(doc(db, "chats", privId), upd);
-        await batch.commit();
-      }
-    } catch (e) {
-      console.log(e);
-      alert("Message nahi gaya. Internet check karo.");
-    }
-  }
-
-  async function send() {
-    const text = box.value.trim();
-    if (text === "" || myUid === "") return;
-    box.value = "";
-    sendBtn.textContent = "🎤";
-    const extra = replyingTo ? { replyTo: replyingTo } : {};
-    clearReply();
-    await postMessage(text, extra);
-  }
-
-  function fmtDur(sec) {
-    const t = Math.max(0, Math.floor(sec || 0));
-    return Math.floor(t / 60) + ":" + (t % 60 < 10 ? "0" : "") + (t % 60);
-  }
-
-  function paintVoice(id) {
-    const ui = voiceUI[id];
-    if (!ui) return;
-    const on = player && player.id === id;
-    const a = on ? player.audio : null;
-    const cur = on ? (a.currentTime || 0) : 0;
-    ui.btn.textContent = (on && !a.paused) ? "⏸" : "▶";
-    ui.fill.style.width = (ui.dur ? Math.min(100, cur / ui.dur * 100) : 0) + "%";
-    ui.time.textContent = (on && cur > 0) ? fmtDur(cur) : fmtDur(ui.dur);
-  }
-
-  function stopPlayer() {
-    if (!player) return;
-    const old = player;
-    player = null;
-    try { old.audio.pause(); } catch (e) {}
-    paintVoice(old.id);
-  }
-
-  function playMsg(m) {
-    if (player && player.id === m.id) {
-      if (player.audio.paused) {
-        player.audio.play().catch(function () { toast("Voice play nahi hui"); });
-      } else {
-        player.audio.pause();
-      }
-      paintVoice(m.id);
-      return;
-    }
-    stopPlayer();
-    const a = new Audio(m.audio);
-    player = { id: m.id, audio: a };
-    a.addEventListener("timeupdate", function () { paintVoice(m.id); });
-    a.addEventListener("play", function () { paintVoice(m.id); });
-    a.addEventListener("pause", function () { paintVoice(m.id); });
-    a.addEventListener("ended", function () {
-      if (player && player.audio === a) player = null;
-      paintVoice(m.id);
-    });
-    a.addEventListener("error", function () {
-      toast("Voice play nahi hui");
-      if (player && player.audio === a) player = null;
-      paintVoice(m.id);
-    });
-    const pr = a.play();
-    if (pr && pr.catch) {
-      pr.catch(function () {
-        toast("Voice play nahi hui");
-        if (player && player.audio === a) player = null;
-        paintVoice(m.id);
       });
-    }
-    paintVoice(m.id);
+      renderChatList();syncGroupState();
+      if(mode==="private"&&chat.style.display==="flex")renderMessages();
+    },err=>console.log(err));
+    if(unsubscribe)unsubscribe();
+    unsubscribe=onSnapshot(query(collection(db,"messages"),orderBy("time")),snapshot=>{
+      allMessages=snapshot.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});x.id=d.id;return x;});
+      updateRow();if(mode==="group")renderMessages();
+    },err=>console.log(err));
+  }else{
+    myUid="";myName="";
+    if(unsubscribe){unsubscribe();unsubscribe=null;}if(unsubUsers){unsubUsers();unsubUsers=null;}allUsers=[];
+    if(unsubChats){unsubChats();unsubChats=null;}if(unsubPriv){unsubPriv();unsubPriv=null;}
+    searchText="";searchBox.value="";contactSearch.value="";myAbout="";myPhoto="";
+    clearReply();closeSheet();closePreview();resetVoice();closeEmoji();viewer.style.display="none";hidden={};closeMenu();closePanel();
+    profile.style.display="none";stopBeat();stopPrivate();chatsList=[];rawChats=[];deliveredSent={};privMessages=[];privId="";privOther="";mode="group";
+    setHeader("group");renderChatList();signupName="";contacts.style.display="none";newgroup.style.display="none";ginfo.style.display="none";
+    giEditing=false;leavingGroup=false;ngMode="create";ngSelected={};allMessages=[];list.innerHTML="";
+    $("lastMsg").textContent="Koi message nahi";$("lastTime").textContent="";
+    chat.style.display="none";home.style.display="flex";emailInput.value="";passInput.value="";nameInput.value="";
+    setMode(false);authBox.style.display="flex";
   }
-
-  function blobToDataURL(blob) {
-    return new Promise(function (resolve, reject) {
-      const fr = new FileReader();
-      fr.onload = function () { resolve(fr.result); };
-      fr.onerror = function () { reject(new Error("read")); };
-      fr.readAsDataURL(blob);
-    });
-  }
-
-  function chatKey() {
-    return mode + ":" + (mode === "private" ? privId : "");
-  }
-
-  async function startRecording() {
-    if (rec || recStarting || myUid === "") return;
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
-      toast("Is phone par voice record nahi ho sakti");
-      return;
-    }
-    stopPlayer();
-    closeEmoji();
-    recStarting = true;
-    let stream;
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (e) {
-      recStarting = false;
-      toast("Mic ki permission chahiye");
-      return;
-    }
-    recStarting = false;
-    if (chat.style.display === "none" || myUid === "") {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      return;
-    }
-    let mime = "";
-    ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].some(function (t) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) { mime = t; return true; }
-      return false;
-    });
-    let mr;
-    try {
-      const opts = { audioBitsPerSecond: 24000 };
-      if (mime) opts.mimeType = mime;
-      mr = new MediaRecorder(stream, opts);
-    } catch (e) {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      toast("Is phone par voice record nahi ho sakti");
-      return;
-    }
-    const r = { mr: mr, stream: stream, chunks: [], startedAt: Date.now(), elapsed: 0, send: false, timer: null, key: chatKey(), mime: mr.mimeType || mime || "audio/webm" };
-    mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
-    mr.onstop = function () { finishRecording(r); };
-    try {
-      mr.start();
-    } catch (e) {
-      stream.getTracks().forEach(function (t) { t.stop(); });
-      toast("Record shuru nahi hui");
-      return;
-    }
-    rec = r;
-    recTime.textContent = "0:00";
-    inputWrap.style.display = "none";
-    recBar.style.display = "flex";
-    sendBtn.textContent = "➤";
-    r.timer = setInterval(function () {
-      const ms = Date.now() - r.startedAt;
-      recTime.textContent = fmtDur(ms / 1000);
-      if (ms >= MAXSEC * 1000) {
-        toast(MAXSEC + " second poore ho gaye, bhej diya");
-        stopRecording(true);
-      }
-    }, 250);
-  }
-
-  function stopRecording(send) {
-    const r = rec;
-    if (!r) return;
-    rec = null;
-    clearInterval(r.timer);
-    r.elapsed = Date.now() - r.startedAt;
-    r.send = !!send && r.elapsed >= 800;
-    if (send && !r.send) toast("Thoda lamba bolo, phir bhejo");
-    recBar.style.display = "none";
-    inputWrap.style.display = "flex";
-    sendBtn.textContent = box.value.trim() === "" ? "🎤" : "➤";
-    if (r.mr.state !== "inactive") {
-      try { r.mr.stop(); } catch (e) { finishRecording(r); }
-    } else {
-      finishRecording(r);
-    }
-  }
-
-  async function finishRecording(r) {
-    r.stream.getTracks().forEach(function (t) { t.stop(); });
-    if (!r.send) return;
-    let data = "";
-    try {
-      data = await blobToDataURL(new Blob(r.chunks, { type: r.mime }));
-    } catch (e) {
-      toast("Voice save nahi hui");
-      return;
-    }
-    if (r.chunks.length === 0 || data.length > 590000) {
-      toast("Voice bahut badi hai");
-      return;
-    }
-    if (chat.style.display === "none" || r.key !== chatKey() || myUid === "") {
-      toast("Chat badal gayi, voice nahi bheji");
-      return;
-    }
-    const extra = { audio: data, dur: Math.max(1, Math.round(r.elapsed / 1000)) };
-    if (replyingTo) extra.replyTo = replyingTo;
-    clearReply();
-    await postMessage("🎤 Voice message", extra);
-  }
-
-  function resetVoice() {
-    stopRecording(false);
-    stopPlayer();
-  }
-
-  function loadImg(file) {
-    return new Promise(function (resolve, reject) {
-      const url = URL.createObjectURL(file);
-      const img = new Image();
-      img.onload = function () {
-        URL.revokeObjectURL(url);
-        resolve(img);
-      };
-      img.onerror = function () {
-        URL.revokeObjectURL(url);
-        reject(new Error("image load"));
-      };
-      img.src = url;
-    });
-  }
-
-  async function compressImage(file) {
-    const img = await loadImg(file);
-    let maxSide = 900;
-    let quality = 0.65;
-    let out = null;
-    for (let i = 0; i < 4; i++) {
-      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * scale));
-      const h = Math.max(1, Math.round(img.naturalHeight * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(img, 0, 0, w, h);
-      out = { data: canvas.toDataURL("image/jpeg", quality), w: w, h: h };
-      if (out.data.length < 350000) return out;
-      maxSide = Math.round(maxSide * 0.8);
-      quality = Math.max(0.4, quality - 0.08);
-    }
-    if (out.data.length > 590000) throw new Error("too big");
-    return out;
-  }
-
-  function openPreview() {
-    pvImg.src = pendingImg.data;
-    pvCaption.value = "";
-    imgPreview.style.display = "flex";
-  }
-
-  function closePreview() {
-    imgPreview.style.display = "none";
-    pvImg.src = "";
-    pendingImg = null;
-  }
-
-  function openViewer(src) {
-    viewerImg.src = src;
-    viewer.style.display = "flex";
-  }
-
-  async function sendImage() {
-    if (!pendingImg || myUid === "") return;
-    const img = pendingImg;
-    const text = pvCaption.value.trim() || "📷 Photo";
-    closePreview();
-    const extra = { image: img.data, iw: img.w, ih: img.h };
-    if (replyingTo) extra.replyTo = replyingTo;
-    clearReply();
-    await postMessage(text, extra);
-  }
-
-  attachBtn.addEventListener("click", function () {
-    if (myUid !== "") fileInput.click();
-  });
-
-  fileInput.addEventListener("change", async function () {
-    const f = fileInput.files && fileInput.files[0];
-    fileInput.value = "";
-    if (!f) return;
-    if (!/^image\//.test(f.type)) {
-      toast("Sirf photo chuno");
-      return;
-    }
-    toast("Photo taiyaar ho rahi hai...");
-    try {
-      pendingImg = await compressImage(f);
-      openPreview();
-    } catch (e) {
-      console.log(e);
-      toast("Ye photo nahi khuli. Dusri try karo.");
-    }
-  });
-
-  pvSend.addEventListener("click", sendImage);
-  document.getElementById("pvClose").addEventListener("click", closePreview);
-  pvCaption.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") sendImage();
-  });
-  document.getElementById("viewerClose").addEventListener("click", function () {
-    viewer.style.display = "none";
-    viewerImg.src = "";
-  });
-  viewer.addEventListener("click", function (e) {
-    if (e.target === viewer) {
-      viewer.style.display = "none";
-      viewerImg.src = "";
-    }
-  });
-
-  function sheetAction(fn) {
-    return function () {
-      if (Date.now() - sheetOpenedAt < 500) return;
-      const m = sheetMsg;
-      closeSheet();
-      if (m) fn(m);
-    };
-  }
-
-  document.getElementById("shReply").addEventListener("click", sheetAction(startReply));
-  document.getElementById("shCopy").addEventListener("click", sheetAction(function (m) { copyText(m.text || ""); }));
-  document.getElementById("shDelAll").addEventListener("click", sheetAction(deleteForEveryone));
-  document.getElementById("shDelMe").addEventListener("click", sheetAction(function (m) { hideMsg(m.id); }));
-  sheetBackdrop.addEventListener("click", function () {
-    if (Date.now() - sheetOpenedAt < 500) return;
-    closeSheet();
-  });
-  document.getElementById("replyClose").addEventListener("click", clearReply);
-
-  sendBtn.addEventListener("click", function () {
-    if (rec) { stopRecording(true); return; }
-    if (box.value.trim() === "") { startRecording(); return; }
-    send();
-  });
-  document.getElementById("recCancel").addEventListener("click", function () { stopRecording(false); });
-  box.addEventListener("keydown", function (e) {
-    if (e.key === "Enter") send();
-  });
-  function onBoxInput() {
-    sendBtn.textContent = box.value.trim() === "" ? "🎤" : "➤";
-    if (mode === "private" && privOther !== "" && box.value.trim() !== "" && Date.now() - lastTypingWrite > 3000) {
-      lastTypingWrite = Date.now();
-      setDoc(doc(db, "presence", myUid), {
-        typingTo: privOther,
-        typingAt: serverTimestamp()
-      }, { merge: true }).catch(function (e) { console.log(e); });
-    }
-  }
-  box.addEventListener("input", onBoxInput);
-  box.addEventListener("focus", closeEmoji);
-  emojiBtn.addEventListener("click", function () {
-    if (emojiPanel.style.display === "flex") {
-      closeEmoji();
-      box.focus();
-    } else {
-      openEmoji();
-    }
-  });
-
-  document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState !== "visible" && rec) {
-      stopRecording(false);
-      toast("Record band ho gayi");
-    }
-    beat(document.visibilityState === "visible");
-  });
-
-  setInterval(refreshSub, 5000);
-
-  onAuthStateChanged(auth, function (user) {
-    boot.style.display = "none";
-    if (user) {
-      myUid = user.uid;
-      myName = user.displayName || signupName || user.email.split("@")[0];
-      loadHidden();
-      authBox.style.display = "none";
-      saveProfile(user.uid, myName);
-      startBeat();
-      if (unsubUsers) unsubUsers();
-      unsubUsers = onSnapshot(collection(db, "users"), function (snapshot) {
-        const everyone = snapshot.docs.map(function (d) {
-          return d.data();
-        });
-        const me = everyone.find(function (u) { return u.uid === myUid; });
-        myAbout = (me && me.about) || "";
-        myPhoto = (me && me.photo) || "";
-        allUsers = everyone.filter(function (u) {
-          return u.uid && u.uid !== myUid;
-        });
-        allUsers.sort(function (a, b) {
-          return (a.name || "").localeCompare(b.name || "");
-        });
-        renderContacts();
-        renderChatList();
-        if (profile.style.display === "flex") paintProfileAvatar();
-        if (mode === "private" && !privIsGroup && privOther !== "" && chat.style.display === "flex") {
-          setAvatar(chatAvatar, privOther, nameOf(privOther));
-        }
-      }, function (err) {
-        console.log(err);
-        contactCount.textContent = "list nahi khuli";
-      });
-      if (unsubChats) unsubChats();
-      unsubChats = onSnapshot(query(collection(db, "chats"), where("members", "array-contains", myUid)), function (snapshot) {
-        rawChats = snapshot.docs.map(function (d) {
-          const data = d.data({ serverTimestamps: "estimate" });
-          data.id = d.id;
-          return data;
-        });
-        chatsList = rawChats.filter(function (c) {
-          return c.lastText;
-        });
-        chatsList.sort(function (a, b) {
-          return millis(b.lastTime) - millis(a.lastTime);
-        });
-        chatsList.forEach(function (c) {
-          if (c.lastUid && c.lastUid !== myUid && c.lastTime) {
-            const lt = millis(c.lastTime);
-            const dt = c.delivered && c.delivered[myUid] ? millis(c.delivered[myUid]) : 0;
-            if (lt > dt && deliveredSent[c.id] !== lt) {
-              deliveredSent[c.id] = lt;
-              const up = {};
-              up["delivered." + myUid] = serverTimestamp();
-              updateDoc(doc(db, "chats", c.id), up).catch(function (e) { console.log(e); });
-            }
-          }
-        });
-        renderChatList();
-        syncGroupState();
-        if (mode === "private" && chat.style.display === "flex") renderMessages();
-      }, function (err) {
-        console.log(err);
-      });
-      if (unsubscribe) unsubscribe();
-      const q = query(collection(db, "messages"), orderBy("time"));
-      unsubscribe = onSnapshot(q, function (snapshot) {
-        allMessages = snapshot.docs.map(function (d) {
-          const x = d.data({ serverTimestamps: "estimate" });
-          x.id = d.id;
-          return x;
-        });
-        updateRow();
-        if (mode === "group") renderMessages();
-      }, function (err) {
-        console.log(err);
-      });
-    } else {
-      myUid = "";
-      myName = "";
-      if (unsubscribe) {
-        unsubscribe();
-        unsubscribe = null;
-      }
-      if (unsubUsers) {
-        unsubUsers();
-        unsubUsers = null;
-      }
-      allUsers = [];
-      if (unsubChats) {
-        unsubChats();
-        unsubChats = null;
-      }
-      if (unsubPriv) {
-        unsubPriv();
-        unsubPriv = null;
-      }
-      searchText = "";
-      searchBox.value = "";
-      contactSearch.value = "";
-      myAbout = "";
-      myPhoto = "";
-      clearReply();
-      closeSheet();
-      closePreview();
-      resetVoice();
-      closeEmoji();
-      viewer.style.display = "none";
-      hidden = {};
-      closeMenu();
-      profile.style.display = "none";
-      stopBeat();
-      stopPrivate();
-      chatsList = [];
-      rawChats = [];
-      deliveredSent = {};
-      privMessages = [];
-      privId = "";
-      privOther = "";
-      mode = "group";
-      setHeader("group");
-      renderChatList();
-      signupName = "";
-      contacts.style.display = "none";
-      newgroup.style.display = "none";
-      ginfo.style.display = "none";
-      giEditing = false;
-      leavingGroup = false;
-      ngMode = "create";
-      ngSelected = {};
-      allMessages = [];
-      list.innerHTML = "";
-      document.getElementById("lastMsg").textContent = "Koi message nahi";
-      document.getElementById("lastTime").textContent = "";
-      chat.style.display = "none";
-      home.style.display = "flex";
-      emailInput.value = "";
-      passInput.value = "";
-      nameInput.value = "";
-      setMode(false);
-      authBox.style.display = "flex";
-    }
-  });
+});
 </script>
 </body>
 </html>
