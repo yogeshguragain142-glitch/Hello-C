@@ -1725,6 +1725,155 @@ onAuthStateChanged(auth,user=>{
   }
   new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(syncR,80);}).observe(list,{childList:true});
   syncR();
+})();// ---- UPDATES / STATUS ADD-ON ----
+(function(){
+  const st=document.createElement("style");
+  st.textContent=`
+.statusRow{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;border-bottom:1px solid var(--line)}
+.statusRing{width:52px;height:52px;border-radius:50%;padding:3px;background:linear-gradient(45deg,#25d366,#008069);display:flex;align-items:center;justify-content:center;flex:none}
+.statusRing.seen{background:#c4ccd0}
+.statusRing .avatar{width:44px;height:44px;font-size:20px;cursor:pointer}
+#mcStatusViewer{position:fixed;inset:0;z-index:99;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#mcStatusViewer .sv-top{position:absolute;top:0;left:0;right:0;padding:12px 16px;display:flex;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.6))}
+#mcStatusViewer .sv-bar{position:absolute;top:0;left:0;right:0;height:3px;background:rgba(255,255,255,.3)}
+#mcStatusViewer .sv-bar i{display:block;height:100%;width:100%;background:#fff;animation:svprog 5s linear forwards}
+@keyframes svprog{from{width:0}to{width:100%}}
+#mcStatusViewer .sv-body{max-width:100%;max-height:80vh;width:100%;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;font-weight:bold;padding:24px;border-radius:12px;overflow:hidden;word-break:break-word}
+#mcStatusViewer .sv-body img{max-width:100%;max-height:80vh;object-fit:contain;border-radius:8px}
+#mcStatusViewer .sv-close{position:absolute;top:18px;right:16px;font-size:26px;cursor:pointer;z-index:2}
+.svColor{width:34px;height:34px;border-radius:50%;display:inline-block;margin:5px;cursor:pointer;border:2px solid #fff;box-shadow:0 0 0 1px #ccc}
+`;
+  document.head.appendChild(st);
+
+  let statuses=[],unsubStatus=null,statusImg=null;
+  const SV_BG=["#075e54","#128c7e","#25d366","#34b7f1","#7e57c2","#e53935","#fb8c00","#111b21"];
+
+  function fmtStatusTime(t){
+    const ms=Date.now()-millis(t);const m=Math.floor(ms/60000);
+    if(m<1)return"abhi";if(m<60)return m+" min pehle";
+    const h=Math.floor(m/60);return h+" ghante pehle";
+  }
+  function activeStatuses(){
+    const now=Date.now();
+    return statuses.filter(s=>now-millis(s.time)<24*3600*1000);
+  }
+
+  function openUpdates(){
+    openPanel("Updates",`<div class="emptynote">Status load ho rahi hai...</div>`);
+    if(unsubStatus)unsubStatus();
+    unsubStatus=onSnapshot(query(collection(db,"statuses"),orderBy("time","desc")),snap=>{
+      statuses=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});x.id=d.id;return x;});
+      renderUpdatesPanel();
+    },err=>{
+      console.log(err);
+      openPanel("Updates",`<div class="emptynote">Status load nahi hui. Rules check karo.</div>`);
+    });
+  }
+
+  function renderUpdatesPanel(){
+    const list=activeStatuses();
+    const mine=list.filter(s=>s.uid===myUid);
+    const others=list.filter(s=>s.uid!==myUid);
+    let html=`<div class="statusRow" onclick="mcNewStatus()">
+      <div class="statusRing"><div class="avatar" style="background:#1fa855;color:#fff;font-size:22px">＋</div></div>
+      <div class="rowtext"><b>Mera Status</b><div class="preview">Status lagao (24 ghante)</div></div>
+    </div>`;
+    if(mine.length){
+      html+=`<div class="sectionlabel">Mera active status (${mine.length})</div>`;
+      mine.forEach(s=>{
+        const views=s.views?Object.keys(s.views).length:0;
+        html+=`<div class="statusRow">
+          <div class="statusRing seen" onclick="mcViewStatus('${s.id}')"><div class="avatar" style="background:${s.bg||"#075e54"};color:#fff">${s.image?"🖼️":"Aa"}</div></div>
+          <div class="rowtext" onclick="mcViewStatus('${s.id}')"><b>Mera Status</b><div class="preview">${views} views · ${fmtStatusTime(s.time)}</div></div>
+          <span style="color:#d93025;font-size:20px;padding:6px" onclick="mcDelStatus('${s.id}')">🗑️</span>
+        </div>`;
+      });
+    }
+    if(others.length===0&&mine.length===0){
+      html+=`<div class="emptynote">Abhi kisi dost ka status nahi hai. Pehla status tum lagao!</div>`;
+    }else if(others.length){
+      html+=`<div class="sectionlabel">Recent updates</div>`;
+      others.forEach(s=>{
+        const u=allUsers.find(x=>x.uid===s.uid);
+        const nm=s.name||(u&&u.name)||"Dost";
+        html+=`<div class="statusRow" onclick="mcViewStatus('${s.id}')">
+          <div class="statusRing"><div class="avatar" style="background:${colorFor(s.uid)};color:#fff">${nm.charAt(0).toUpperCase()}</div></div>
+          <div class="rowtext"><b>${esc(nm)}</b><div class="preview">${fmtStatusTime(s.time)}</div></div>
+        </div>`;
+      });
+    }
+    openPanel("Updates",html);
+  }
+
+  window.mcNewStatus=function(){
+    statusImg=null;
+    const cols=SV_BG.map(c=>`<span class="svColor" style="background:${c}" onclick="mcPickBg('${c}',this)"></span>`).join("");
+    openPanel("Naya Status",`
+      <div style="padding:14px">
+        <input id="mcStText" maxlength="200" placeholder="Kya soch rahe ho?" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);font-size:16px">
+        <div style="margin-top:10px" id="mcStCols">${cols}</div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button onclick="$('mcStFile').click()" style="flex:1;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt)">🖼️ Photo</button>
+          <button onclick="mcPostStatus()" style="flex:1;padding:10px;border-radius:10px;border:none;background:#008069;color:#fff;font-weight:bold">➤ Status lagao</button>
+        </div>
+        <input type="file" id="mcStFile" accept="image/*" style="display:none">
+        <div id="mcStPrev" style="margin-top:10px;font-size:13px;color:var(--sub)"></div>
+      </div>
+    `);
+    $("mcStFile").addEventListener("change",async e=>{
+      const f=e.target.files&&e.target.files[0];if(!f)return;
+      toast("Photo taiyaar ho rahi hai...");
+      try{statusImg=await compressImage(f);$("mcStPrev").textContent="Photo chuni gayi ✓";}
+      catch(err){statusImg=null;toast("Photo nahi khuli");}
+    });
+    window.__mcBg=SV_BG[0];
+  };
+  window.mcPickBg=(c,el)=>{window.__mcBg=c;document.querySelectorAll(".svColor").forEach(x=>x.style.boxShadow="0 0 0 1px #ccc");el.style.boxShadow="0 0 0 3px #008069";};
+  window.mcPostStatus=async function(){
+    const text=($("mcStText")&&$("mcStText").value.trim())||"";
+    if(!text&&!statusImg)return toast("Kuch likho ya photo chuno");
+    if(!myUid)return;
+    const data={uid:myUid,name:myName,photo:myPhoto||"",text:text||"",bg:window.__mcBg||SV_BG[0],time:serverTimestamp(),views:{}};
+    if(statusImg){data.image=statusImg;}
+    try{
+      await addDoc(collection(db,"statuses"),data);
+      statusImg=null;toast("Status lag gaya ✓");renderUpdatesPanel();
+    }catch(e){console.log(e);toast("Status nahi laga. Internet check karo.");}
+  };
+  window.mcDelStatus=async function(id){
+    if(!confirm("Status delete karna hai?"))return;
+    try{const b=writeBatch(db);b.delete(doc(db,"statuses",id));await b.commit();toast("Delete ho gaya");}
+    catch(e){toast("Delete nahi hua");}
+  };
+  window.mcViewStatus=function(id){
+    const s=activeStatuses().find(x=>x.id===id);if(!s)return;
+    let v=$("mcStatusViewer");
+    if(!v){v=document.createElement("div");v.id="mcStatusViewer";document.body.appendChild(v);}
+    const nm=s.name||"Dost";
+    const body=s.image?`<img src="${s.image}" alt="">`:`<div style="background:${s.bg||"#075e54"};width:100%;height:100%;display:flex;align-items:center;justify-content:center;min-height:50vh;border-radius:12px;padding:20px">${esc(s.text)}</div>`;
+    v.innerHTML=`<div class="sv-bar"><i></i></div>
+      <div class="sv-top"><div class="avatar" style="width:38px;height:38px;font-size:16px;background:${colorFor(s.uid)};color:#fff">${nm.charAt(0).toUpperCase()}</div>
+      <div><b>${s.uid===myUid?"Mera Status":esc(nm)}</b><div style="font-size:12px;opacity:.8">${fmtStatusTime(s.time)}</div></div></div>
+      <span class="sv-close" onclick="$('mcStatusViewer').style.display='none'">✕</span>
+      <div class="sv-body">${body}</div>`;
+    v.style.display="flex";
+    if(s.uid!==myUid){
+      const up={};up["views."+myUid]=serverTimestamp();
+      updateDoc(doc(db,"statuses",id),up).catch(()=>{});
+    }
+    clearTimeout(window.__svT);
+    window.__svT=setTimeout(()=>{const el=$("mcStatusViewer");if(el)el.style.display="none";},5000);
+  };
+
+  const oldTab=$("tabUpdates");
+  if(oldTab){
+    const newTab=oldTab.cloneNode(true);
+    oldTab.parentNode.replaceChild(newTab,oldTab);
+    newTab.addEventListener("click",()=>{
+      setActiveTab(1);
+      openUpdates();
+    });
+  }
 })();
 </script>
 </body>
