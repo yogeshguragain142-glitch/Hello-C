@@ -2109,6 +2109,401 @@ onAuthStateChanged(auth,user=>{
     });
     sBtn.parentNode.insertBefore(cb,sBtn);
   }
+})();// ---- UPDATE 4: REAL WEBRTC VOICE CALL ----
+(function(){
+  const RTC_CFG={
+    iceServers:[
+      {urls:["stun:stun.l.google.com:19302","stun:stun1.l.google.com:19302"]},
+      {urls:["turn:openrelay.metered.ca:80","turn:openrelay.metered.ca:443","turn:openrelay.metered.ca:443?transport=tcp"],username:"openrelayproject",credential:"openrelayproject"}
+    ]
+  };
+  const st=document.createElement("style");
+  st.textContent=`
+#mcCallScreen{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#075e54,#0b141a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px 34px;text-align:center}
+#mcCallScreen .ccAv{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:bold;margin:40px auto 16px;box-shadow:0 0 0 6px rgba(255,255,255,.15);animation:ccPulse 1.8s infinite}
+@keyframes ccPulse{50%{box-shadow:0 0 0 14px rgba(255,255,255,.05)}}
+#mcCallScreen .ccName{font-size:24px;font-weight:bold}
+#mcCallScreen .ccSub{font-size:15px;opacity:.85;margin-top:8px}
+#mcCallScreen .ccBtns{display:flex;gap:18px;align-items:center;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.ccBtn{width:58px;height:58px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:22px;cursor:pointer}
+.ccBtn.on{background:#fff;color:#075e54}
+.ccEnd{width:66px;height:66px;border-radius:50%;border:none;background:#e53935;color:#fff;font-size:26px;cursor:pointer}
+.callRow{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.cMiss{color:#e53935}
+`;
+  document.head.appendChild(st);
+
+  let R={active:false,pc:null,stream:null,chatId:"",otherUid:"",otherName:"",isCaller:false,callId:0,connected:false,sec:0,timer:null,unsub:null,added:new Set(),ringT:null,ending:false,offer:null};
+
+  function callLogGet(){try{return JSON.parse(localStorage.getItem("mc_calls_"+myUid)||"[]");}catch(e){return[];}}
+  function callLogAdd(it){const a=callLogGet();a.unshift(it);try{localStorage.setItem("mc_calls_"+myUid,JSON.stringify(a.slice(0,60)));}catch(e){}}
+
+  function ensureUI(){
+    let c=document.getElementById("mcCallScreen");
+    if(!c){c=document.createElement("div");c.id="mcCallScreen";document.body.appendChild(c);}
+    if(!document.getElementById("mcRemoteAudio")){
+      const a=document.createElement("audio");a.id="mcRemoteAudio";a.autoplay=true;a.playsInline=true;a.style.display="none";document.body.appendChild(a);
+    }
+    return c;
+  }
+
+  function stopRing(){
+    if(R.ringT){
+      clearInterval(R.ringT);R.ringT=null;
+      try{if(R.ringCtx)R.ringCtx.close();}catch(e){}
+      R.ringCtx=null;
+    }
+  }
+  function startRing(){
+    stopRing();
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      R.ringCtx=new AC();
+      const beep=()=>{
+        if(!R.ringCtx)return;
+        const o=R.ringCtx.createOscillator(),g=R.ringCtx.createGain();
+        o.type="sine";o.frequency.value=440;g.gain.value=0.05;
+        o.connect(g);g.connect(R.ringCtx.destination);o.start();
+        setTimeout(()=>{try{o.stop();}catch(e){}},250);
+      };
+      beep();
+      R.ringT=setInterval(beep,900);
+    }catch(e){}
+  }
+
+  function paintOutgoingUI(uid,name,sub){
+    const c=ensureUI();
+    c.innerHTML=`
+      <div>
+        <div class="ccAv" style="background:${colorFor(uid)}">${esc((name||"?").charAt(0).toUpperCase())}</div>
+        <div class="ccName">${esc(name||"Dost")}</div>
+        <div class="ccSub" id="ccSub">${esc(sub)}</div>
+      </div>
+      <div><div class="ccBtns">
+        <button class="ccBtn" id="ccMute" onclick="window.__ccTog('mute')">🔇</button>
+        <button class="ccBtn" id="ccSpk" onclick="window.__ccTog('spk')">🔊</button>
+        <button class="ccBtn" id="ccVid" onclick="window.__ccTog('vid')">📹</button>
+        <button class="ccEnd" onclick="window.__ccEnd()">📞</button>
+      </div></div>`;
+    c.style.display="flex";
+  }
+  function paintIncomingUI(uid,name){
+    const c=ensureUI();
+    c.innerHTML=`
+      <div>
+        <div class="ccAv" style="background:${colorFor(uid)}">${esc((name||"?").charAt(0).toUpperCase())}</div>
+        <div class="ccName">${esc(name||"Dost")}</div>
+        <div class="ccSub" id="ccSub">Incoming voice call...</div>
+      </div>
+      <div><div class="ccBtns">
+        <button class="ccBtn" style="background:#e53935" onclick="window.__ccDecline()">✕</button>
+        <button class="ccBtn on" style="background:#25d366;color:#fff" onclick="window.__ccAccept()">📞</button>
+      </div></div>`;
+    c.style.display="flex";
+  }
+
+  function onConnected(){
+    if(R.connected)return;
+    R.connected=true;R.sec=0;
+    stopRing();
+    const sub=document.getElementById("ccSub");
+    if(sub)sub.textContent="00:00";
+    clearInterval(R.timer);
+    R.timer=setInterval(()=>{
+      R.sec++;
+      const s=document.getElementById("ccSub");
+      if(s)s.textContent=fmtDur(R.sec);
+    },1000);
+  }
+
+  async function sendCallMsg(otherUid,otherName,text){
+    if(!myUid||!otherUid)return;
+    const id=[myUid,otherUid].sort().join("_");
+    try{
+      const names={};names[myUid]=myName;names[otherUid]=otherName||"Dost";
+      await setDoc(doc(db,"chats",id),{members:[myUid,otherUid].sort(),names},{merge:true});
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",id,"messages")),{text,name:myName,uid:myUid,time:serverTimestamp()});
+      const upd={lastText:text,lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      upd["unread."+otherUid]=increment(1);
+      batch.update(doc(db,"chats",id),upd);
+      await batch.commit();
+    }catch(e){console.log(e);}
+  }
+
+  function cleanup(updateStatus){
+    R.ending=true;
+    stopRing();clearInterval(R.timer);
+    if(R.unsub){try{R.unsub();}catch(e){}R.unsub=null;}
+    if(R.stream){R.stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});R.stream=null;}
+    if(R.pc){try{R.pc.close();}catch(e){}R.pc=null;}
+    const au=document.getElementById("mcRemoteAudio");
+    if(au)au.srcObject=null;
+    if(updateStatus&&R.chatId&&R.callId&&myUid){
+      updateDoc(doc(db,"chats",R.chatId),{callStatus:"ended"}).catch(()=>{});
+    }
+    const c=document.getElementById("mcCallScreen");
+    if(c)c.style.display="none";
+    R.active=false;R.connected=false;R.ending=false;R.added.clear();
+  }
+
+  function finishCall(byUser){
+    const wasActive=R.active,wasConn=R.connected,dur=R.sec,otherUid=R.otherUid,otherName=R.otherName,isCaller=R.isCaller;
+    cleanup(wasActive&&byUser);
+    if(!wasActive)return;
+    if(byUser||wasConn){
+      callLogAdd({uid:otherUid,name:otherName,type:dur<1?"missed":(isCaller?"out":"in"),dur,at:Date.now()});
+      const txt=dur<1?"📞 Missed voice call":"📞 Voice call · "+fmtDur(dur);
+      if(mode==="private"&&!privIsGroup&&privOther===otherUid&&chat.style.display==="flex"){
+        postMessage(txt,{});
+      }else{
+        sendCallMsg(otherUid,otherName,txt);
+      }
+    }
+  }
+
+  async function setupPC(chatRef){
+    const pc=new RTCPeerConnection(RTC_CFG);
+    R.pc=pc;
+    pc.ontrack=e=>{
+      const au=document.getElementById("mcRemoteAudio");
+      if(au&&e.streams&&e.streams[0]){au.srcObject=e.streams[0];au.play().catch(()=>{});}
+    };
+    pc.onicecandidate=e=>{
+      if(e.candidate&&R.active&&R.callId){
+        const c=e.candidate.toJSON();
+        if(R.isCaller){
+          const arr=(R.callerCands||[]).concat([c]);
+          R.callerCands=arr;
+          updateDoc(chatRef,{callerCands:arr}).catch(()=>{});
+        }else{
+          const arr=(R.calleeCands||[]).concat([c]);
+          R.calleeCands=arr;
+          updateDoc(chatRef,{calleeCands:arr}).catch(()=>{});
+        }
+      }
+    };
+    return pc;
+  }
+
+  async function addRemoteCands(cands){
+    if(!R.pc||!cands||!cands.length)return;
+    for(const c of cands){
+      const key=JSON.stringify(c);
+      if(R.added.has(key))continue;
+      R.added.add(key);
+      try{await R.pc.addIceCandidate(new RTCIceCandidate(c));}catch(e){}
+    }
+  }
+
+  window.mcStartCall=async function(uid,name){
+    if(!myUid)return toast("Pehle login karo");
+    if(R.active)return toast("Pehle se call chal rahi hai");
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast("Is browser me call support nahi hai");
+    const chatId=[myUid,uid].sort().join("_");
+    const callId=Date.now();
+    R={active:true,pc:null,stream:null,chatId,otherUid:uid,otherName:name||"Dost",isCaller:true,callId,connected:false,sec:0,timer:null,unsub:null,added:new Set(),ringT:null,ending:false,offer:null,callerCands:[],calleeCands:[]};
+    paintOutgoingUI(uid,name||"Dost","Calling...");
+    startRing();
+    try{
+      R.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    }catch(e){
+      cleanup(false);toast("Mic permission chahiye");return;
+    }
+    if(!R.active)return;
+    const chatRef=doc(db,"chats",chatId);
+    const pc=await setupPC(chatRef);
+    R.stream.getTracks().forEach(t=>pc.addTrack(t,R.stream));
+    const offer=await pc.createOffer();
+    await pc.setLocalDescription(offer);
+    try{
+      await setDoc(chatRef,{
+        members:[myUid,uid].sort(),
+        names:{[myUid]:myName,[uid]:name||"Dost"},
+        callId,callFrom:myUid,callTo:uid,callFromName:myName,
+        callStatus:"ringing",
+        callOffer:{type:offer.type,sdp:offer.sdp},
+        callAnswer:null,
+        callerCands:[],
+        calleeCands:[],
+        callStartedAt:Date.now()
+      },{merge:true});
+    }catch(e){console.log(e);cleanup(false);toast("Call shuru nahi hui. Internet check karo.");return;}
+    R.unsub=onSnapshot(chatRef,snap=>{
+      if(!snap.exists()||!R.active)return;
+      const d=snap.data();
+      if(d.callId!==R.callId)return;
+      if(d.callStatus==="declined"||d.callStatus==="ended"){
+        if(R.active)finishCall(false);return;
+      }
+      if(d.callAnswer&&R.pc&&!R.pc.currentRemoteDescription){
+        R.pc.setRemoteDescription(new RTCSessionDescription(d.callAnswer)).then(()=>onConnected()).catch(e=>console.log(e));
+      }
+      if(d.callStatus==="accepted")onConnected();
+      if(d.calleeCands)addRemoteCands(d.calleeCands);
+    },err=>console.log(err));
+  };
+
+  function incomingFromChat(c){
+    if(!c||!c.callId||c.callStatus!=="ringing")return;
+    if(R.active||!myUid)return;
+    if(Date.now()-(c.callStartedAt||0)>45000){
+      updateDoc(doc(db,"chats",c.id),{callStatus:"ended"}).catch(()=>{});
+      return;
+    }
+    const otherUid=c.callFrom,otherName=c.callFromName||nameOf(otherUid,c)||"Dost";
+    R={active:true,pc:null,stream:null,chatId:c.id,otherUid,otherName,isCaller:false,callId:c.callId,connected:false,sec:0,timer:null,unsub:null,added:new Set(),ringT:null,ending:false,offer:c.callOffer,callerCands:c.callerCands||[],calleeCands:[]};
+    paintIncomingUI(otherUid,otherName);
+    startRing();
+    const chatRef=doc(db,"chats",c.id);
+    R.unsub=onSnapshot(chatRef,snap=>{
+      if(!snap.exists()||!R.active)return;
+      const d=snap.data();
+      if(d.callId!==R.callId||d.callStatus!=="ringing"){
+        if(R.active&&!R.connected)finishCall(false);
+      }
+    });
+  }
+
+  // Incoming call check
+  setInterval(()=>{
+    if(!myUid||R.active)return;
+    for(const c of rawChats){
+      if(c.callTo===myUid&&c.callFrom&&c.callFrom!==myUid&&c.callStatus==="ringing"){
+        incomingFromChat(c);break;
+      }
+    }
+  },800);
+
+  window.__ccAccept=async function(){
+    if(!R.active||R.isCaller||R.connected)return;
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return toast("Call support nahi hai");
+    const chatRef=doc(db,"chats",R.chatId);
+    stopRing();
+    const sub=document.getElementById("ccSub");if(sub)sub.textContent="Connecting...";
+    try{
+      R.stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    }catch(e){cleanup(true);toast("Mic permission chahiye");return;}
+    if(!R.active)return;
+    const pc=await setupPC(chatRef);
+    R.stream.getTracks().forEach(t=>pc.addTrack(t,R.stream));
+    try{
+      await pc.setRemoteDescription(new RTCSessionDescription(R.offer));
+      const ans=await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+      await updateDoc(chatRef,{callStatus:"accepted",callAnswer:{type:ans.type,sdp:ans.sdp},calleeCands:[]});
+    }catch(e){console.log(e);cleanup(true);toast("Call connect nahi hui");return;}
+    // switch UI to active
+    const c=ensureUI();
+    const uid=R.otherUid,nm=R.otherName;
+    c.innerHTML=`
+      <div>
+        <div class="ccAv" style="background:${colorFor(uid)}">${esc((nm||"?").charAt(0).toUpperCase())}</div>
+        <div class="ccName">${esc(nm)}</div>
+        <div class="ccSub" id="ccSub">00:00</div>
+      </div>
+      <div><div class="ccBtns">
+        <button class="ccBtn" id="ccMute" onclick="window.__ccTog('mute')">🔇</button>
+        <button class="ccBtn" id="ccSpk" onclick="window.__ccTog('spk')">🔊</button>
+        <button class="ccBtn" id="ccVid" onclick="window.__ccTog('vid')">📹</button>
+        <button class="ccEnd" onclick="window.__ccEnd()">📞</button>
+      </div></div>`;
+    c.style.display="flex";
+    onConnected();
+    // listen caller cands + end
+    if(R.unsub){try{R.unsub();}catch(e){}}
+    R.unsub=onSnapshot(chatRef,snap=>{
+      if(!snap.exists()||!R.active)return;
+      const d=snap.data();
+      if(d.callId!==R.callId)return;
+      if(d.callStatus==="ended"||d.callStatus==="declined"){finishCall(false);return;}
+      if(d.callerCands)addRemoteCands(d.callerCands);
+    });
+  };
+
+  window.__ccDecline=function(){
+    if(!R.active)return;
+    const otherUid=R.otherUid,otherName=R.otherName,chatId=R.chatId;
+    cleanup(true);
+    callLogAdd({uid:otherUid,name:otherName,type:"missed",dur:0,at:Date.now()});
+    const txt="📞 Missed voice call";
+    if(mode==="private"&&!privIsGroup&&privOther===otherUid&&chat.style.display==="flex")postMessage(txt,{});
+    else sendCallMsg(otherUid,otherName,txt);
+  };
+
+  window.__ccEnd=function(){finishCall(true);};
+
+  window.__ccTog=function(k){
+    if(k==="mute"){
+      if(R.stream){const t=R.stream.getAudioTracks()[0];if(t){t.enabled=!t.enabled;const b=document.getElementById("ccMute");if(b)b.classList.toggle("on",!t.enabled);}}
+    }else if(k==="spk"){
+      const au=document.getElementById("mcRemoteAudio");
+      const b=document.getElementById("ccSpk");
+      if(b){
+        const on=b.classList.toggle("on");
+        if(au)au.volume=on?1:0.7;
+        if(au&&au.setSinkId){au.setSinkId(on?"speaker":"default").catch(()=>{});}
+      }
+    }else if(k==="vid"){
+      const b=document.getElementById("ccVid");
+      if(b){b.classList.toggle("on");toast("Video call jald aa rahi hai");}
+    }
+  };
+
+  // Safety: if old back handler hides screen, cleanup WebRTC
+  const mo=new MutationObserver(()=>{
+    const c=document.getElementById("mcCallScreen");
+    if(c&&c.style.display==="none"&&R.active&&!R.ending){
+      finishCall(false);
+    }
+  });
+  const moT=setInterval(()=>{
+    const c=document.getElementById("mcCallScreen");
+    if(c){mo.observe(c,{attributes:true,attributeFilter:["style"]});clearInterval(moT);}
+  },500);
+
+  // Calls tab & panel
+  function openCallsPanel(){
+    const log=callLogGet();
+    let html=`<div class="pitem" onclick="closePanel();mcOpenContactsForCall()">📞 Naya Call</div>`;
+    if(log.length===0){
+      html+=`<div class="emptynote">Abhi koi call nahi hui.</div>`;
+    }else{
+      html+=`<div class="sectionlabel">Recent calls</div>`;
+      log.forEach(it=>{
+        const ico=it.type==="missed"?'<span class="cMiss">↙</span>':'<span style="color:#25d366">↗</span>';
+        const sub=it.type==="missed"?'<span class="cMiss">Missed</span>':fmtDur(it.dur||0);
+        html+=`<div class="callRow" onclick="closePanel();mcStartCall('${it.uid}','${esc(it.name)}')">
+          ${ico}<div class="rowtext"><b>${esc(it.name)}</b><div class="preview">${sub} · ${listTime({toDate:()=>new Date(it.at)})}</div></div><span>📞</span>
+        </div>`;
+      });
+    }
+    openPanel("Calls",html);
+  }
+  window.mcOpenContactsForCall=function(){
+    let html="";
+    if(allUsers.length===0)html=`<div class="emptynote">Koi dost nahi hai.</div>`;
+    allUsers.forEach(u=>{
+      html+=`<div class="pitem" onclick="closePanel();mcStartCall('${u.uid}','${esc(u.name||"Dost")}')">👤 ${esc(u.name||"Dost")} <span style="margin-left:auto">📞</span></div>`;
+    });
+    openPanel("Call kise karein?",html);
+  };
+
+  const oc=document.getElementById("tabCalls");
+  if(oc){
+    const nc=oc.cloneNode(true);
+    oc.parentNode.replaceChild(nc,oc);
+    nc.addEventListener("click",()=>{setActiveTab(2);openCallsPanel();});
+  }
+  const oldCb=document.getElementById("callHdrBtn");
+  if(oldCb){
+    const ncb=oldCb.cloneNode(true);
+    oldCb.parentNode.replaceChild(ncb,oldCb);
+    ncb.addEventListener("click",()=>{
+      if(mode==="private"&&!privIsGroup&&privOther)mcStartCall(privOther,nameOf(privOther));
+      else toast("Pehle kisi dost ki chat kholo");
+    });
+  }
 })();
 </script>
 </body>
