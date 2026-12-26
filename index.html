@@ -3251,6 +3251,229 @@ onAuthStateChanged(auth,user=>{
   if(tc){const n=tc.cloneNode(true);tc.parentNode.replaceChild(n,tc);n.addEventListener("click",()=>{setActiveTab(2);openCallsPanel();});}
   const hb=el("callHdrBtn");
   if(hb){const n=hb.cloneNode(true);hb.parentNode.replaceChild(n,hb);n.addEventListener("click",()=>{if(mode==="private"&&!privIsGroup&&privOther)mcStartCall(privOther,nameOf(privOther));else toast("Pehle kisi dost ki chat kholo");});}
+})();// ---- UPDATE 7: ZERO BLINK CHAT + SMOOTH CALL UI ----
+(function(){
+  const $id=id=>document.getElementById(id);
+
+  const st=document.createElement("style");
+  st.textContent=`
+.mc-rebuild .msg{animation:none!important}
+#mcCallScreen{display:none!important}
+#mcCallLive{backface-visibility:hidden;-webkit-backface-visibility:hidden;transform:translateZ(0);will-change:opacity;contain:paint}
+#mcCallLive *{animation:none!important}
+#messages{overflow-anchor:none}
+.msg.mc-no-anim{animation:none!important}
+`;
+  document.head.appendChild(st);
+
+  // Purana zombie call screen hamesha ke liye hatao
+  const oldCS=$id("mcCallScreen");
+  if(oldCS){oldCS.style.display="none";try{oldCS.remove();}catch(e){}}
+  new MutationObserver(muts=>{
+    muts.forEach(mu=>{
+      mu.addedNodes&&mu.addedNodes.forEach(n=>{
+        if(n&&n.id==="mcCallScreen"){n.style.display="none";try{n.remove();}catch(e){}}
+      });
+    });
+  }).observe(document.body,{childList:true});
+
+  // Purane chat docs me atke callStatus clean karo
+  if(typeof rawChats!=="undefined"&&Array.isArray(rawChats)){
+    rawChats.forEach(c=>{
+      if(c&&c.callStatus==="ringing"){
+        c.callStatus="ended";
+        updateDoc(doc(db,"chats",c.id),{callStatus:"ended"}).catch(()=>{});
+      }
+    });
+  }
+
+  let lastMsgSig="",lastCdSig="",lastMode="",lastPriv="",rendered=false;
+
+  function buildCdSig(cd){
+    if(!cd)return"";
+    const lr=cd.lastRead||{},dl=cd.delivered||{};
+    const r=Object.keys(lr).sort().map(k=>k+":"+millis(lr[k])).join(",");
+    const d=Object.keys(dl).sort().map(k=>k+":"+millis(dl[k])).join(",");
+    return r+"|"+d;
+  }
+  function msgContentSig(m){
+    const rx=m.reactions?Object.keys(m.reactions).sort().map(k=>k+"="+m.reactions[k]).join(","):"";
+    const rp=m.replyTo?(m.replyTo.id||"")+"|"+(m.replyTo.name||"")+"|"+(m.replyTo.text||""):"";
+    return [
+      m.id,m.uid,m.name||"",m.system?1:0,m.deleted?1:0,m.text||"",
+      m.image?("i"+m.image.length+":"+(m.iw||0)+":"+(m.ih||0)):"",
+      m.audio?("a"+m.audio.length+":"+(m.dur||0)):"",
+      m.time?millis(m.time):0,rp,rx,
+      stars&&stars[m.id]?1:0
+    ].join("~");
+  }
+  function visibleMsgs(){
+    const all=mode==="group"?allMessages:privMessages;
+    let msgs=all.filter(m=>!hidden[m.id]);
+    if(csQuery){
+      const q=csQuery.toLowerCase();
+      msgs=msgs.filter(m=>m.system?(m.text||"").toLowerCase().includes(q):((m.text||"").toLowerCase().includes(q)||(m.name||"").toLowerCase().includes(q)));
+    }
+    return msgs;
+  }
+  function updateTicksOnly(msgs,cd){
+    msgs.forEach(m=>{
+      if(!m.id)return;
+      const el=msgEls[m.id];
+      if(!el)return;
+      const meta=el.querySelector(".meta");
+      if(!meta)return;
+      const oldT=meta.querySelector(".tick");
+      if(oldT)oldT.remove();
+      if(m.uid===myUid&&!m.deleted){
+        const t=tickFor(m,cd);
+        const stEl=meta.querySelector(".mc-star");
+        if(stEl)meta.insertBefore(t,stEl);else meta.appendChild(t);
+      }
+    });
+  }
+
+  function renderMessagesSmooth(){
+    if(!myUid){rendered=false;lastMsgSig="";lastCdSig="";return;}
+    const msgs=visibleMsgs();
+    const cd=mode==="private"?rawChats.find(c=>c.id===privId):null;
+    const cdSig=buildCdSig(cd);
+    const msgSig=[mode,privId,privIsGroup?1:0,csQuery||"",msgs.map(msgContentSig).join("||")].join("#");
+
+    if(rendered&&msgSig===lastMsgSig&&lastMode===mode&&lastPriv===privId){
+      if(cdSig!==lastCdSig){
+        lastCdSig=cdSig;
+        updateTicksOnly(msgs,cd);
+      }
+      csCount.textContent=csQuery?(msgs.length+" found"):"";
+      if(stickBottom){
+        list.scrollTop=list.scrollHeight;
+        unseenBelow=0;
+        jumpBtn.style.display="none";
+      }
+      return;
+    }
+
+    rendered=true;lastMsgSig=msgSig;lastCdSig=cdSig;lastMode=mode;lastPriv=privId;
+    const keepTop=list.scrollTop;
+    const nearBottom=stickBottom||(list.scrollHeight-list.scrollTop-list.clientHeight<150);
+
+    list.classList.add("mc-rebuild");
+    list.innerHTML="";
+    msgEls={};voiceUI={};
+    csCount.textContent=csQuery?(msgs.length+" found"):"";
+
+    let lastDay="";
+    msgs.forEach(m=>{
+      if(m.time&&!m.system){
+        const dl=dayLabel(m.time);
+        if(dl!==lastDay){
+          lastDay=dl;
+          const ds=document.createElement("div");ds.className="datesep";ds.textContent=dl;list.appendChild(ds);
+        }
+      }
+      if(m.system){
+        const sd=document.createElement("div");sd.className="sysmsg";sd.textContent=m.text;list.appendChild(sd);return;
+      }
+      const mine=m.uid===myUid;
+      const div=document.createElement("div");
+      div.className="msg "+(mine?"me":"other")+" mc-no-anim";
+
+      let emojiInfo={only:false,count:0,items:[]};
+      if(!m.deleted&&!m.image&&!m.audio){
+        emojiInfo=analyzeEmojiOnly(m.text);
+        if(emojiInfo.only){
+          if(emojiInfo.count===1)div.className+=" emoji-solo";
+          else if(emojiInfo.count===2)div.className+=" emoji-duo";
+          else if(emojiInfo.count===3)div.className+=" emoji-trio";
+        }
+      }
+      if(!mine&&(mode==="group"||privIsGroup)){
+        const who=document.createElement("div");who.className="name";who.textContent=m.name;
+        if(privIsGroup&&mode==="private"&&m.uid)who.style.color=colorFor(m.uid);
+        div.appendChild(who);
+      }
+      if(m.replyTo&&!m.deleted){
+        const q=document.createElement("div");q.className="quote";
+        const qn=document.createElement("b");qn.textContent=m.replyTo.uid===myUid?"Aap":(m.replyTo.name||"Dost");
+        const qt=document.createElement("span");qt.textContent=m.replyTo.text||"";
+        q.appendChild(qn);q.appendChild(qt);
+        q.addEventListener("click",()=>scrollToMsg(m.replyTo.id));
+        div.appendChild(q);
+      }
+      let photoOnly=false;
+      if(m.image&&!m.deleted){
+        const im=document.createElement("img");im.className="msgimg";im.src=m.image;
+        const dw=Math.min(240,m.iw||240);im.style.width=dw+"px";
+        if(m.iw&&m.ih)im.style.height=Math.round(dw*m.ih/m.iw)+"px";
+        im.addEventListener("click",()=>openViewer(m.image));
+        div.appendChild(im);
+        photoOnly=m.text==="📷 Photo";if(photoOnly)div.className+=" imgonly";
+      }
+      let voiceOnly=false;
+      if(m.audio&&!m.deleted){
+        voiceOnly=true;div.className+=" voiceonly";
+        const v=document.createElement("div");v.className="voice";
+        const pb=document.createElement("button");pb.className="vplay";pb.textContent="▶";
+        const bar=document.createElement("div");bar.className="vbar";
+        const fill=document.createElement("div");fill.className="vfill";bar.appendChild(fill);
+        const vt=document.createElement("span");vt.className="vtime";vt.textContent=fmtDur(m.dur||0);
+        v.appendChild(pb);v.appendChild(bar);v.appendChild(vt);div.appendChild(v);
+        if(m.id){
+          voiceUI[m.id]={btn:pb,fill,time:vt,dur:m.dur||0};
+          pb.addEventListener("click",()=>playMsg(m));
+          paintVoice(m.id);
+        }
+      }
+      if(m.deleted){
+        const txt=document.createElement("span");txt.className="deltext";
+        txt.textContent=mine?"🚫 Aapne ye message delete kiya":"🚫 Ye message delete kiya gaya";
+        if(!photoOnly&&!voiceOnly)div.appendChild(txt);
+      }else if(!photoOnly&&!voiceOnly){
+        if(emojiInfo.only&&emojiInfo.count>0&&!csQuery){
+          const wrap=document.createElement("div");
+          wrap.innerHTML=renderEmojiMessageHTML(emojiInfo.items);
+          div.appendChild(wrap.firstChild);
+        }else{
+          const txt=document.createElement("span");
+          txt.innerHTML=formatText(m.text,csQuery?csQuery:"");
+          div.appendChild(txt);
+        }
+      }
+      const meta=document.createElement("span");meta.className="meta";meta.textContent=formatTime(m.time);
+      if(mine&&!m.deleted)meta.appendChild(tickFor(m,cd));
+      if(stars[m.id]){const stEl=document.createElement("span");stEl.className="mc-star";stEl.textContent=" ⭐";meta.appendChild(stEl);}
+      div.appendChild(meta);
+
+      if(m.reactions&&Object.keys(m.reactions).length){
+        const counts={};Object.values(m.reactions).forEach(e=>counts[e]=(counts[e]||0)+1);
+        const bar=document.createElement("div");bar.className="reactBar";
+        Object.entries(counts).forEach(([e,c])=>{
+          const chip=document.createElement("span");chip.className="reactChip";chip.textContent=e+(c>1?" "+c:"");
+          bar.appendChild(chip);
+        });
+        div.appendChild(bar);
+      }
+
+      attachPress(div,m);
+      if(m.id)msgEls[m.id]=div;
+      list.appendChild(div);
+    });
+
+    if(player&&!voiceUI[player.id])stopPlayer();
+    if(nearBottom){
+      list.scrollTop=list.scrollHeight;unseenBelow=0;jumpBtn.style.display="none";
+    }else{
+      list.scrollTop=keepTop;
+    }
+    stickBottom=false;
+    requestAnimationFrame(()=>{list.classList.remove("mc-rebuild");});
+  }
+
+  // Existing renderMessages ko override karo
+  try{renderMessages=renderMessagesSmooth;}catch(e){}
+  window.renderMessages=renderMessagesSmooth;
+  try{renderMessagesSmooth();}catch(e){}
 })();
 </script>
 </body>
