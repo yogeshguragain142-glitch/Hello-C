@@ -1874,6 +1874,241 @@ onAuthStateChanged(auth,user=>{
       openUpdates();
     });
   }
+})();// ---- UPDATE 3: STATUS FIX + CALLS ----
+(function(){
+  window.$=window.$||(id=>document.getElementById(id));
+
+  const st=document.createElement("style");
+  st.textContent=`
+#mcCallScreen{position:fixed;inset:0;z-index:100;background:linear-gradient(160deg,#075e54,#0b141a);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 20px 34px;text-align:center}
+#mcCallScreen .ccAv{width:96px;height:96px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:42px;font-weight:bold;margin:40px auto 16px;box-shadow:0 0 0 6px rgba(255,255,255,.15);animation:ccPulse 1.8s infinite}
+@keyframes ccPulse{50%{box-shadow:0 0 0 14px rgba(255,255,255,.05)}}
+#mcCallScreen .ccName{font-size:24px;font-weight:bold}
+#mcCallScreen .ccSub{font-size:15px;opacity:.8;margin-top:8px}
+#mcCallScreen .ccBtns{display:flex;gap:18px;align-items:center;justify-content:center;margin-top:20px;flex-wrap:wrap}
+.ccBtn{width:58px;height:58px;border-radius:50%;border:none;background:rgba(255,255,255,.16);color:#fff;font-size:22px;cursor:pointer}
+.ccBtn.on{background:#fff;color:#075e54}
+.ccEnd{width:66px;height:66px;border-radius:50%;border:none;background:#e53935;color:#fff;font-size:26px;cursor:pointer}
+.callRow{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--line);cursor:pointer}
+.callRow .cico{font-size:18px;width:22px;text-align:center}
+.cMiss{color:#e53935}
+`;
+  document.head.appendChild(st);
+
+  // 1) Status viewer close + back fix
+  document.addEventListener("click",e=>{
+    if(e.target&&e.target.classList&&e.target.classList.contains("sv-close")){
+      const v=$("mcStatusViewer");if(v)v.style.display="none";
+    }
+  });
+  window.addEventListener("popstate",e=>{
+    const v=$("mcStatusViewer");
+    if(v&&v.style.display==="flex"){
+      v.style.display="none";
+      e.stopImmediatePropagation();
+      try{history.pushState({mc:true},"");}catch(x){}
+      return;
+    }
+    const c=$("mcCallScreen");
+    if(c&&c.style.display==="flex"){
+      endCall(false);
+      e.stopImmediatePropagation();
+      try{history.pushState({mc:true},"");}catch(x){}
+    }
+  },true);
+
+  // 2) Call engine
+  let callTimer=null,callSec=0,callRing=null;
+  function callLogGet(){try{return JSON.parse(localStorage.getItem("mc_calls_"+myUid)||"[]");}catch(e){return[];}}
+  function callLogSave(arr){try{localStorage.setItem("mc_calls_"+myUid,JSON.stringify(arr.slice(0,60)));}catch(e){}}
+  function callLogAdd(item){const a=callLogGet();a.unshift(item);callLogSave(a);}
+  function stopRing(){if(callRing){try{callRing.osc.stop();}catch(e){}callRing=null;}}
+  function startRing(){
+    stopRing();
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+      const ctx=new AC();const osc=ctx.createOscillator();const g=ctx.createGain();
+      osc.type="sine";osc.frequency.value=440;g.gain.value=0.03;
+      osc.connect(g);g.connect(ctx.destination);osc.start();
+      callRing={ctx,osc};
+    }catch(e){}
+  }
+
+  function ensureCallUI(){
+    let c=$("mcCallScreen");
+    if(!c){c=document.createElement("div");c.id="mcCallScreen";document.body.appendChild(c);}
+    return c;
+  }
+
+  window.__ccMute=false;window.__ccSpk=false;window.__ccVid=false;
+  function startCall(uid,name,incoming){
+    if(!myUid)return toast("Pehle login karo");
+    const c=ensureCallUI();
+    window.__callTarget={uid,name:name||"Dost",incoming:!!incoming,connected:false};
+    window.__ccMute=false;window.__ccSpk=false;window.__ccVid=false;
+    callSec=0;clearInterval(callTimer);
+    const initial=incoming?"Incoming call...":"Calling...";
+    c.innerHTML=`
+      <div>
+        <div class="ccAv" style="background:${colorFor(uid)}">${esc((name||"?").charAt(0).toUpperCase())}</div>
+        <div class="ccName">${esc(name||"Dost")}</div>
+        <div class="ccSub" id="ccSub">${initial}</div>
+      </div>
+      <div>
+        <div class="ccBtns" id="ccActions">
+          ${incoming
+            ? `<button class="ccBtn" style="background:#e53935" onclick="window.__ccDecline()">✕</button>
+               <button class="ccBtn on" style="background:#25d366;color:#fff" onclick="window.__ccAccept()">📞</button>`
+            : `<button class="ccBtn" id="ccMute" onclick="window.__ccTog('mute')">🔇</button>
+               <button class="ccBtn" id="ccSpk" onclick="window.__ccTog('spk')">🔊</button>
+               <button class="ccBtn" id="ccVid" onclick="window.__ccTog('vid')">📹</button>
+               <button class="ccEnd" onclick="window.__ccEnd()">📞</button>`}
+        </div>
+      </div>`;
+    c.style.display="flex";
+    startRing();
+    if(!incoming){
+      // simulate connect after 2s
+      setTimeout(()=>{
+        if(!window.__callTarget||window.__callTarget.incoming)return;
+        connectCall();
+      },2000);
+    }
+  }
+  function connectCall(){
+    if(!window.__callTarget)return;
+    window.__callTarget.connected=true;
+    stopRing();
+    const sub=$("ccSub");if(sub)sub.textContent="00:00";
+    clearInterval(callTimer);
+    callTimer=setInterval(()=>{
+      callSec++;
+      const s=$("ccSub");if(s)s.textContent=fmtDur(callSec);
+    },1000);
+  }
+  window.__ccAccept=function(){
+    if(!window.__callTarget)return;
+    stopRing();
+    window.__callTarget.incoming=false;
+    const c=ensureCallUI();
+    const t=window.__callTarget;
+    c.innerHTML=`
+      <div>
+        <div class="ccAv" style="background:${colorFor(t.uid)}">${esc((t.name||"?").charAt(0).toUpperCase())}</div>
+        <div class="ccName">${esc(t.name)}</div>
+        <div class="ccSub" id="ccSub">00:00</div>
+      </div>
+      <div><div class="ccBtns">
+        <button class="ccBtn" id="ccMute" onclick="window.__ccTog('mute')">🔇</button>
+        <button class="ccBtn" id="ccSpk" onclick="window.__ccTog('spk')">🔊</button>
+        <button class="ccBtn" id="ccVid" onclick="window.__ccTog('vid')">📹</button>
+        <button class="ccEnd" onclick="window.__ccEnd()">📞</button>
+      </div></div>`;
+    connectCall();
+  };
+  window.__ccDecline=function(){
+    stopRing();
+    const t=window.__callTarget;
+    if(t){
+      callLogAdd({uid:t.uid,name:t.name,type:"missed",dur:0,at:Date.now()});
+    }
+    const c=$("mcCallScreen");if(c)c.style.display="none";
+    clearInterval(callTimer);window.__callTarget=null;
+  };
+  window.__ccTog=function(k){
+    if(k==="mute"){window.__ccMute=!window.__ccMute;const b=$("ccMute");if(b)b.classList.toggle("on",window.__ccMute);}
+    if(k==="spk"){window.__ccSpk=!window.__ccSpk;const b=$("ccSpk");if(b)b.classList.toggle("on",window.__ccSpk);}
+    if(k==="vid"){window.__ccVid=!window.__ccVid;const b=$("ccVid");if(b)b.classList.toggle("on",window.__ccVid);}
+  };
+  window.__ccEnd=function(){endCall(true);};
+  function endCall(logIt){
+    stopRing();clearInterval(callTimer);
+    const t=window.__callTarget;window.__callTarget=null;
+    const c=$("mcCallScreen");if(c)c.style.display="none";
+    if(!t||!logIt)return;
+    const dur=t.connected?callSec:0;
+    const type=dur<1?"missed":"out";
+    callLogAdd({uid:t.uid,name:t.name,type,dur,at:Date.now()});
+    const txt=dur<1?"📞 Missed voice call":"📞 Voice call · "+fmtDur(dur);
+    sendCallMsg(t.uid,t.name,txt);
+    if(mode==="private"&&!privIsGroup&&privOther===t.uid&&chat.style.display==="flex"){
+      postMessage(txt,{});
+    }
+  }
+  async function sendCallMsg(otherUid,otherName,text){
+    if(!myUid||!otherUid)return;
+    const id=[myUid,otherUid].sort().join("_");
+    try{
+      const names={};names[myUid]=myName;names[otherUid]=otherName||"Dost";
+      await setDoc(doc(db,"chats",id),{members:[myUid,otherUid].sort(),names},{merge:true});
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",id,"messages")),{text,name:myName,uid:myUid,time:serverTimestamp()});
+      const upd={lastText:text,lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      upd["unread."+otherUid]=increment(1);
+      batch.update(doc(db,"chats",id),upd);
+      await batch.commit();
+    }catch(e){console.log(e);}
+  }
+
+  // 3) Calls panel
+  function openCallsPanel(){
+    const log=callLogGet();
+    let html=`<div class="pitem" onclick="closePanel();mcOpenContactsForCall()">📞 Naya Call</div>`;
+    if(log.length===0){
+      html+=`<div class="emptynote">Abhi koi call nahi hui. Dost ko call karo ya uski chat me 📞 dabao.</div>`;
+    }else{
+      html+=`<div class="sectionlabel">Recent calls</div>`;
+      log.forEach(it=>{
+        const ico=it.type==="missed"?'<span class="cico cMiss">↙</span>':'<span class="cico" style="color:#25d366">↗</span>';
+        const sub=it.type==="missed"?'<span class="cMiss">Missed</span>':fmtDur(it.dur||0);
+        html+=`<div class="callRow" onclick="closePanel();mcStartCall('${it.uid}','${esc(it.name)}',false)">
+          ${ico}
+          <div class="rowtext"><b>${esc(it.name)}</b><div class="preview">${sub} · ${listTime({toDate:()=>new Date(it.at)})}</div></div>
+          <span style="font-size:18px">📞</span>
+        </div>`;
+      });
+    }
+    openPanel("Calls",html);
+  }
+  window.mcOpenContactsForCall=function(){
+    let html="";
+    if(allUsers.length===0)html=`<div class="emptynote">Koi dost nahi hai.</div>`;
+    allUsers.forEach(u=>{
+      html+=`<div class="pitem" onclick="closePanel();mcStartCall('${u.uid}','${esc(u.name||"Dost")}',false)">👤 ${esc(u.name||"Dost")} <span style="margin-left:auto">📞</span></div>`;
+    });
+    openPanel("Call kise karein?",html);
+  };
+  window.mcStartCall=function(uid,name,incoming){
+    startCall(uid,name,incoming);
+  };
+
+  // Replace Calls tab
+  const oldCalls=$("tabCalls");
+  if(oldCalls){
+    const newCalls=oldCalls.cloneNode(true);
+    oldCalls.parentNode.replaceChild(newCalls,oldCalls);
+    newCalls.addEventListener("click",()=>{
+      setActiveTab(2);
+      openCallsPanel();
+    });
+  }
+
+  // 4) Header call button
+  const sBtn=$("chatSearchBtn");
+  if(sBtn&&!$("callHdrBtn")){
+    const cb=document.createElement("span");
+    cb.id="callHdrBtn";cb.className="hbtn";cb.textContent="📞";
+    cb.addEventListener("click",()=>{
+      if(mode==="private"&&!privIsGroup&&privOther){
+        startCall(privOther,nameOf(privOther),false);
+      }else if(mode==="private"&&privIsGroup){
+        toast("Group call jald aa rahi hai");
+      }else{
+        toast("Pehle kisi dost ki chat kholo");
+      }
+    });
+    sBtn.parentNode.insertBefore(cb,sBtn);
+  }
 })();
 </script>
 </body>
