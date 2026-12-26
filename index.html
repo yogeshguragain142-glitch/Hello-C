@@ -1681,7 +1681,51 @@ onAuthStateChanged(auth,user=>{
     chat.style.display="none";home.style.display="flex";emailInput.value="";passInput.value="";nameInput.value="";
     setMode(false);authBox.style.display="flex";
   }
-});
+});(function(){
+  const s=document.createElement("style");
+  s.textContent=".reactBar{display:flex;gap:4px;margin-top:4px;flex-wrap:wrap;clear:both}.reactChip{background:rgba(0,0,0,.08);border-radius:12px;padding:2px 8px;font-size:13px;display:inline-flex;align-items:center;gap:3px;line-height:1.2}body.dark .reactChip{background:rgba(255,255,255,.14)}#sheet .reactRow{display:flex!important;gap:6px!important;padding:10px 12px 6px!important;justify-content:space-around!important;border-bottom:1px solid var(--line);background:var(--card);border-radius:16px 16px 0 0;cursor:default!important}#sheet .reactRow span{font-size:26px;padding:4px 8px;cursor:pointer;border-radius:50%;user-select:none;-webkit-user-select:none}#sheet .reactRow span:active{transform:scale(1.35);background:rgba(0,0,0,.08)}";
+  document.head.appendChild(s);
+  const sh=$("sheet");
+  if(sh&&!$("shReact")){
+    const r=document.createElement("div");
+    r.className="reactRow";r.id="shReact";
+    r.innerHTML=["❤️","😂","👍","😮","😢","🙏"].map(e=>`<span data-e="${e}">${e}</span>`).join("");
+    sh.insertBefore(r,sh.firstChild);
+    r.addEventListener("click",e=>{
+      const em=e.target.dataset&&e.target.dataset.e;
+      if(!em||Date.now()-sheetOpenedAt<500)return;
+      const m=sheetMsg;closeSheet();
+      if(m)toggleReact(m,em);
+    });
+  }
+  async function toggleReact(m,em){
+    if(!myUid)return;
+    const old=(m.reactions&&m.reactions[myUid])||null;
+    const nr=Object.assign({},m.reactions||{});
+    if(old===em)delete nr[myUid];else nr[myUid]=em;
+    try{
+      const ref=mode==="private"?doc(db,"chats",privId,"messages",m.id):doc(db,"messages",m.id);
+      await updateDoc(ref,{reactions:nr});
+      m.reactions=nr;paintR(msgEls[m.id],m);
+    }catch(err){console.log(err);toast("Reaction nahi laga");}
+  }
+  function paintR(el,m){
+    if(!el)return;
+    const old=el.querySelector(".reactBar");if(old)old.remove();
+    if(!m.reactions||!Object.keys(m.reactions).length)return;
+    const cnt={};Object.values(m.reactions).forEach(e=>cnt[e]=(cnt[e]||0)+1);
+    const b=document.createElement("div");b.className="reactBar";
+    Object.entries(cnt).forEach(([e,c])=>{const ch=document.createElement("span");ch.className="reactChip";ch.textContent=e+(c>1?" "+c:"");b.appendChild(ch);});
+    el.appendChild(b);
+  }
+  let tm=null;
+  function syncR(){
+    const ms=mode==="private"?privMessages:allMessages,by={};ms.forEach(m=>by[m.id]=m);
+    for(const[id,el]of Object.entries(msgEls)){if(el&&el.isConnected&&by[id])paintR(el,by[id]);}
+  }
+  new MutationObserver(()=>{clearTimeout(tm);tm=setTimeout(syncR,80);}).observe(list,{childList:true});
+  syncR();
+})();
 </script>
 </body>
 </html>
