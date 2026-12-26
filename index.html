@@ -3474,6 +3474,441 @@ onAuthStateChanged(auth,user=>{
   try{renderMessages=renderMessagesSmooth;}catch(e){}
   window.renderMessages=renderMessagesSmooth;
   try{renderMessagesSmooth();}catch(e){}
+})();// ---- UPDATE 8: FULL WHATSAPP STATUS PAGE + VIEWERS + REPLY ----
+(function(){
+  const $id=id=>document.getElementById(id);
+  const st=document.createElement("style");
+  st.textContent=`
+#mcStatusPage{position:fixed;inset:0;z-index:80;background:var(--card);color:var(--txt);display:none;flex-direction:column}
+#mcSpBody{flex:1;overflow-y:auto;padding-bottom:24px}
+#mcStatusCompose{position:fixed;inset:0;z-index:95;background:var(--bg);color:var(--txt);display:none;flex-direction:column}
+.mcSCBody{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:14px;overflow-y:auto}
+.mcCompPrev{width:100%;max-width:360px;min-height:190px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:bold;color:#fff;padding:20px;text-align:center;background:#075e54;overflow:hidden;word-break:break-word;white-space:pre-wrap}
+.mcCompPrev img{max-width:100%;max-height:300px;border-radius:10px}
+#mcCompText{width:100%;max-width:360px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--txt);font-size:16px;min-height:54px;resize:none;outline:none}
+.mcCompColors{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.mcCdot{width:34px;height:34px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+.mcCdot.on{border-color:#111;box-shadow:0 0 0 2px #fff inset}
+.mcSCBtn{padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font-size:15px;cursor:pointer}
+#mcSV{position:fixed;inset:0;z-index:100;background:#000;color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+#mcSV .mcSvBars{position:absolute;top:8px;left:10px;right:10px;display:flex;gap:4px;z-index:5}
+#mcSV .svbar{flex:1;height:3px;background:rgba(255,255,255,.3);border-radius:2px;overflow:hidden}
+#mcSV .svbar i{display:block;height:100%;width:0;background:#fff}
+@keyframes mcSvProg{from{width:0}to{width:100%}}
+#mcSV .mcSvTop{position:absolute;top:18px;left:12px;right:12px;display:flex;align-items:center;gap:10px;z-index:6}
+#mcSV .mcSvTop .avatar{width:40px;height:40px;font-size:17px;cursor:default}
+#mcSV .mcSvName{font-weight:bold;font-size:15px}
+#mcSV .mcSvTime{font-size:12px;opacity:.8}
+#mcSV .mcSvClose{margin-left:auto;font-size:26px;cursor:pointer;padding:4px 8px}
+#mcSV .mcSvBodyWrap{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding-top:44px;padding-bottom:64px}
+#mcSV .mcSvBodyWrap img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;background:#111}
+#mcSV .mcSvText{width:100%;height:100%;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:bold;padding:28px;text-align:center;border-radius:12px;word-break:break-word;white-space:pre-wrap}
+#mcSV .mcSvCap{position:absolute;bottom:88px;left:16px;right:16px;text-align:center;background:rgba(0,0,0,.55);padding:8px 12px;border-radius:8px;font-size:15px}
+#mcSV .mcSvFoot{position:absolute;bottom:0;left:0;right:0;padding:10px 14px;display:flex;align-items:center;gap:10px;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:6}
+#mcSV .mcSvFoot input{flex:1;min-width:0;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;border-radius:22px;padding:10px 14px;font-size:15px;outline:none}
+#mcSV .mcSvFoot input::placeholder{color:rgba(255,255,255,.7)}
+#mcSV .mcSvFoot button{border:none;background:#008069;color:#fff;border-radius:22px;padding:10px 16px;font-size:15px;cursor:pointer}
+#mcSV .mcSvFoot button.mcSvDel{background:rgba(255,255,255,.18)}
+#mcViewersModal{position:fixed;inset:0;z-index:130;background:rgba(0,0,0,.6);display:none;align-items:flex-end;justify-content:center}
+.mcVM-card{background:var(--card);color:var(--txt);width:100%;max-width:480px;max-height:70vh;border-radius:16px 16px 0 0;overflow-y:auto}
+.mcVM-hdr{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;border-bottom:1px solid var(--line);font-weight:bold}
+.mcVM-hdr span{cursor:pointer;font-size:20px}
+.upBadge{position:absolute;top:2px;right:16%;background:#1fa855;color:#fff;font-size:10px;font-weight:bold;border-radius:9px;padding:1px 5px}
+`;
+  document.head.appendChild(st);
+
+  const oldSV=$id("mcStatusViewer"); if(oldSV){try{oldSV.remove();}catch(e){}}
+
+  let mcUnsub=null, mcStatuses=[], mcStatusImg=null, mcBgColor="#075e54";
+  const BGS=["#075e54","#128c7e","#25d366","#34b7f1","#7e57c2","#e53935","#fb8c00","#111b21"];
+  let SV={open:false,owners:[],ownerIdx:0,itemIdx:0,items:[],ownerUid:"",ownerName:"",timer:null};
+
+  function stTime(s){return s.time?millis(s.time):(s.createdAt||0);}
+  function activeStatuses(){
+    const now=Date.now();
+    return mcStatuses.filter(s=>{
+      const t=stTime(s);
+      return t && (now-t < 24*3600*1000);
+    });
+  }
+  function groupedStatuses(){
+    const map={};
+    activeStatuses().forEach(s=>{(map[s.uid]=map[s.uid]||[]).push(s);});
+    Object.keys(map).forEach(uid=>map[uid].sort((a,b)=>stTime(a)-stTime(b)));
+    return map;
+  }
+  function fmtStatusTime(s){
+    const ms=Date.now()-stTime(s),m=Math.floor(ms/60000);
+    if(m<1)return"abhi";
+    if(m<60)return m+" min pehle";
+    return Math.floor(m/60)+" ghante pehle";
+  }
+  function avatarHtml(uid,name,photo){
+    const nm=name||"Dost";
+    if(photo)return `<div class="avatar" style="background-image:url('${photo}');background-size:cover;background-position:center"></div>`;
+    return `<div class="avatar letter" style="background:${colorFor(uid)}">${esc(nm.charAt(0).toUpperCase())}</div>`;
+  }
+  function ensurePage(){
+    let p=$id("mcStatusPage");
+    if(!p){
+      p=document.createElement("div");p.id="mcStatusPage";
+      p.innerHTML=`<header class="homehead" style="background:var(--hdr);color:#fff">
+        <span class="back" onclick="mcCloseStatusPage()">←</span>
+        <b>Updates</b>
+        <span onclick="mcOpenCompose()" style="font-size:22px;cursor:pointer">＋</span>
+      </header><div id="mcSpBody"></div>`;
+      document.body.appendChild(p);
+    }
+    return p;
+  }
+  function renderStatusPageBody(){
+    const body=$id("mcSpBody"); if(!body)return;
+    const map=groupedStatuses();
+    const mine=map[myUid]||[];
+    let html="";
+    if(mine.length){
+      const latest=mine[mine.length-1];
+      const views=(latest.views?Object.keys(latest.views).length:0);
+      const av=latest.image?`<div class="avatar" style="background-image:url('${latest.image}');background-size:cover"></div>`:(myPhoto?`<div class="avatar" style="background-image:url('${myPhoto}');background-size:cover"></div>`:`<div class="avatar letter" style="background:${colorFor(myUid)}">${esc((myName||"A").charAt(0).toUpperCase())}</div>`);
+      html+=`<div class="statusRow" onclick="mcOpenMyStatus()">
+        <div class="statusRing">${av}</div>
+        <div class="rowtext"><b>Mera Status</b><div class="preview">${mine.length} updates • ${views} views • ${fmtStatusTime(latest)}</div></div>
+        <span style="font-size:22px;padding:6px" onclick="event.stopPropagation();mcOpenCompose()">＋</span>
+      </div>`;
+    }else{
+      html+=`<div class="statusRow" onclick="mcOpenCompose()">
+        <div class="statusRing"><div class="avatar" style="background:#1fa855;color:#fff;font-size:22px">＋</div></div>
+        <div class="rowtext"><b>Mera Status</b><div class="preview">Status lagao (24 ghante)</div></div>
+      </div>`;
+    }
+    const others=Object.keys(map).filter(u=>u!==myUid).sort((a,b)=>stTime(map[b][map[b].length-1])-stTime(map[a][map[a].length-1]));
+    if(others.length){
+      html+=`<div class="sectionlabel">Recent updates</div>`;
+      others.forEach(uid=>{
+        const items=map[uid], latest=items[items.length-1];
+        const nm=latest.name||nameOf(uid)||"Dost";
+        const ph=latest.photo||photoOf(uid)||"";
+        const seen=items.every(s=>s.views&&s.views[myUid]);
+        html+=`<div class="statusRow" onclick="mcOpenStatusViewer('${uid}')">
+          <div class="statusRing ${seen?'seen':''}">${avatarHtml(uid,nm,ph)}</div>
+          <div class="rowtext"><b>${esc(nm)}</b><div class="preview">${items.length>1?items.length+" updates • ":""}${fmtStatusTime(latest)}</div></div>
+        </div>`;
+      });
+    }else if(!mine.length){
+      html+=`<div class="emptynote">Abhi kisi ka status nahi hai. Pehla status tum lagao!</div>`;
+    }
+    body.innerHTML=html;
+  }
+  function updateStatusBadge(){
+    const tab=$id("tabUpdates"); if(!tab)return;
+    const map=groupedStatuses(); let unseen=0;
+    Object.keys(map).forEach(uid=>{
+      if(uid===myUid)return;
+      if(!map[uid].every(s=>s.views&&s.views[myUid]))unseen++;
+    });
+    let old=tab.querySelector(".upBadge"); if(old)old.remove();
+    if(unseen>0){
+      const b=document.createElement("span");b.className="upBadge";b.textContent=unseen;
+      tab.appendChild(b);
+    }
+  }
+
+  window.mcOpenStatusPage=function(){
+    try{closeMenu();closePanel();}catch(e){}
+    ensurePage().style.display="flex";
+    renderStatusPageBody();
+  };
+  window.mcCloseStatusPage=function(){
+    const p=$id("mcStatusPage"); if(p)p.style.display="none";
+  };
+
+  // ---- COMPOSER ----
+  window.mcOpenCompose=function(){
+    mcStatusImg=null;mcBgColor=BGS[0];
+    let c=$id("mcStatusCompose");
+    if(!c){
+      c=document.createElement("div");c.id="mcStatusCompose";
+      c.innerHTML=`<header class="homehead" style="background:var(--hdr);color:#fff">
+        <span class="back" onclick="mcCloseCompose()">←</span>
+        <b>Naya Status</b>
+        <span onclick="mcPostStatus()" style="font-size:20px;font-weight:bold;cursor:pointer">➤</span>
+      </header>
+      <div class="mcSCBody">
+        <div id="mcCompPrev" class="mcCompPrev"></div>
+        <textarea id="mcCompText" maxlength="200" placeholder="Kya soch rahe ho? (Status)"></textarea>
+        <div id="mcCompColors" class="mcCompColors"></div>
+        <button class="mcSCBtn" onclick="mcPickPhoto()">🖼️ Photo chuno</button>
+        <input type="file" id="mcCompFile" accept="image/*" style="display:none">
+      </div>`;
+      document.body.appendChild(c);
+      $id("mcCompText").addEventListener("input",mcUpdateComposePreview);
+      $id("mcCompFile").addEventListener("change",async e=>{
+        const f=e.target.files&&e.target.files[0];e.target.value="";
+        if(!f)return;
+        toast("Photo taiyaar ho rahi hai...");
+        try{const out=await compressImage(f);mcStatusImg=out.data;mcUpdateComposePreview();toast("Photo lag gayi ✓");}
+        catch(err){mcStatusImg=null;toast("Photo nahi khuli");}
+      });
+    }
+    $id("mcCompText").value="";
+    const colWrap=$id("mcCompColors");
+    colWrap.innerHTML=BGS.map((col,i)=>`<span class="mcCdot ${i===0?'on':''}" style="background:${col}" onclick="mcPickStatusBg('${col}',this)"></span>`).join("");
+    mcUpdateComposePreview();
+    c.style.display="flex";
+    setTimeout(()=>{try{$id("mcCompText").focus();}catch(e){}},100);
+  };
+  window.mcCloseCompose=function(){const c=$id("mcStatusCompose");if(c)c.style.display="none";};
+  window.mcPickPhoto=function(){const f=$id("mcCompFile");if(f)f.click();};
+  window.mcPickStatusBg=function(col,el){
+    mcBgColor=col;
+    document.querySelectorAll(".mcCdot").forEach(x=>x.classList.remove("on"));
+    if(el)el.classList.add("on");
+    mcUpdateComposePreview();
+  };
+  function mcUpdateComposePreview(){
+    const prev=$id("mcCompPrev"),txtEl=$id("mcCompText");
+    if(!prev||!txtEl)return;
+    const txt=txtEl.value.trim();
+    if(mcStatusImg){
+      prev.style.background="#000";
+      prev.innerHTML=`<img src="${mcStatusImg}" alt="">`;
+    }else{
+      prev.style.background=mcBgColor;
+      prev.textContent=txt||"Status preview";
+    }
+  }
+  window.mcPostStatus=async function(){
+    const txtEl=$id("mcCompText");
+    const text=txtEl?txtEl.value.trim():"";
+    if(!text&&!mcStatusImg)return toast("Kuch likho ya photo chuno");
+    if(!myUid)return;
+    const data={uid:myUid,name:myName,photo:myPhoto||"",text:text||"",bg:mcBgColor||BGS[0],time:serverTimestamp(),createdAt:Date.now(),views:{}};
+    if(mcStatusImg)data.image=mcStatusImg;
+    try{
+      await addDoc(collection(db,"statuses"),data);
+      mcStatusImg=null;mcCloseCompose();toast("Status lag gaya ✓");
+    }catch(e){console.log(e);toast("Status nahi laga. Internet check karo.");}
+  };
+
+  // ---- VIEWER ----
+  function ensureSV(){
+    let v=$id("mcSV");
+    if(!v){
+      v=document.createElement("div");v.id="mcSV";
+      document.body.appendChild(v);
+      v.addEventListener("click",e=>{
+        if(e.target.closest(".mcSvFoot")||e.target.closest(".mcSvTop"))return;
+        const r=v.getBoundingClientRect(),x=e.clientX-r.left;
+        if(x<r.width*0.28)mcSvPrev(); else mcSvNext();
+      });
+    }
+    return v;
+  }
+  function markStatusView(s){
+    if(!myUid||s.uid===myUid)return;
+    if(s.views&&s.views[myUid])return;
+    if(!s.views)s.views={};
+    s.views[myUid]={toMillis:()=>Date.now()};
+    const up={};up["views."+myUid]=serverTimestamp();
+    updateDoc(doc(db,"statuses",s.id),up).catch(()=>{});
+  }
+  window.mcOpenMyStatus=function(){ mcOpenStatusViewer(myUid); };
+  window.mcOpenStatusViewer=function(ownerUid){
+    const map=groupedStatuses();
+    if(!map[ownerUid]||!map[ownerUid].length)return toast("Status nahi mila");
+    const others=Object.keys(map).filter(u=>u!==myUid).sort((a,b)=>stTime(map[b][map[b].length-1])-stTime(map[a][map[a].length-1]));
+    const owners=[];
+    if(map[myUid])owners.push(myUid);
+    others.forEach(u=>{if(!owners.includes(u))owners.push(u);});
+    let idx=owners.indexOf(ownerUid);
+    if(idx<0){owners.unshift(ownerUid);idx=0;}
+    SV.open=true;SV.owners=owners;SV.ownerIdx=idx;SV.itemIdx=0;
+    ensureSV().style.display="flex";
+    showOwnerItems();
+  };
+  function showOwnerItems(){
+    const map=groupedStatuses();
+    const ownerUid=SV.owners[SV.ownerIdx];
+    const items=map[ownerUid];
+    if(!items||!items.length)return mcSvNextOwner();
+    SV.ownerUid=ownerUid;SV.items=items;
+    const latest=items[items.length-1];
+    SV.ownerName=latest.name||nameOf(ownerUid)||"Dost";
+    if(SV.itemIdx>=items.length)SV.itemIdx=items.length-1;
+    renderSvItem();
+  }
+  function renderSvItem(){
+    const v=$id("mcSV"); if(!v)return;
+    const item=SV.items[SV.itemIdx]; if(!item){mcSvNextOwner();return;}
+    const mine=item.uid===myUid;
+    markStatusView(item);
+    clearTimeout(SV.timer);
+    const bars=SV.items.map((_,i)=>{
+      if(i<SV.itemIdx)return `<div class="svbar"><i style="width:100%;animation:none"></i></div>`;
+      if(i===SV.itemIdx)return `<div class="svbar"><i style="animation:mcSvProg 5s linear forwards"></i></div>`;
+      return `<div class="svbar"><i style="width:0;animation:none"></i></div>`;
+    }).join("");
+    const ph=item.photo||photoOf(item.uid)||"";
+    const nm=mine?"Mera Status":(item.name||SV.ownerName||"Dost");
+    let body="";
+    if(item.image){
+      body=`<img src="${item.image}" alt="">`;
+      if(item.text&&item.text.trim()&&item.text!=="📷 Photo")body+=`<div class="mcSvCap">${esc(item.text)}</div>`;
+    }else{
+      body=`<div class="mcSvText" style="background:${item.bg||'#075e54'}">${esc(item.text||"")}</div>`;
+    }
+    let foot="";
+    if(mine){
+      const vc=item.views?Object.keys(item.views).length:0;
+      foot=`<div class="mcSvFoot" id="mcSvFooter">
+        <button onclick="mcShowViewersForCurrent()" style="flex:1;background:rgba(255,255,255,.16)">👁️ ${vc} views</button>
+        <button class="mcSvDel" onclick="mcDeleteCurrentStatus()">🗑️</button>
+      </div>`;
+    }else{
+      foot=`<div class="mcSvFoot" id="mcSvFooter">
+        <input id="mcSvReply" placeholder="Reply likho..." maxlength="200">
+        <button onclick="mcSendStatusReply()">➤</button>
+      </div>`;
+    }
+    v.innerHTML=`<div class="mcSvBars">${bars}</div>
+      <div class="mcSvTop">
+        ${avatarHtml(item.uid,nm,ph)}
+        <div><div class="mcSvName">${esc(nm)}</div><div class="mcSvTime">${fmtStatusTime(item)}</div></div>
+        <span class="mcSvClose" onclick="mcCloseViewer()">✕</span>
+      </div>
+      <div class="mcSvBodyWrap">${body}</div>
+      ${foot}`;
+    SV.timer=setTimeout(()=>mcSvNext(),5000);
+  }
+  window.mcCloseViewer=function(){
+    clearTimeout(SV.timer);SV.open=false;
+    const v=$id("mcSV");if(v)v.style.display="none";
+  };
+  window.mcSvNext=mcSvNext;
+  window.mcSvPrev=mcSvPrev;
+  function mcSvNext(){
+    if(!SV.open)return;
+    if(SV.itemIdx<SV.items.length-1){SV.itemIdx++;renderSvItem();}
+    else mcSvNextOwner();
+  }
+  function mcSvNextOwner(){
+    const map=groupedStatuses();
+    let ni=SV.ownerIdx+1;
+    while(ni<SV.owners.length){
+      const uid=SV.owners[ni];
+      if(map[uid]&&map[uid].length){SV.ownerIdx=ni;SV.itemIdx=0;showOwnerItems();return;}
+      ni++;
+    }
+    mcCloseViewer();
+  }
+  function mcSvPrev(){
+    if(!SV.open)return;
+    if(SV.itemIdx>0){SV.itemIdx--;renderSvItem();}
+    else if(SV.ownerIdx>0){
+      SV.ownerIdx--;
+      const map=groupedStatuses();
+      const items=map[SV.owners[SV.ownerIdx]];
+      if(items&&items.length){
+        SV.ownerUid=SV.owners[SV.ownerIdx];SV.items=items;SV.itemIdx=items.length-1;
+        const latest=items[items.length-1];SV.ownerName=latest.name||nameOf(SV.ownerUid)||"Dost";
+        renderSvItem();
+      }
+    }
+  }
+
+  // Viewers list
+  window.mcShowViewersForCurrent=function(){
+    const item=SV.items[SV.itemIdx]; if(!item)return;
+    const vw=item.views||{};
+    const keys=Object.keys(vw).sort((a,b)=>millis(vw[b])-millis(vw[a]));
+    if(!keys.length)return toast("Abhi kisi ne nahi dekha");
+    let html=`<div class="mcVM-hdr"><b>Dekha kisne (${keys.length})</b><span onclick="mcCloseViewers()">✕</span></div>`;
+    keys.forEach(uid=>{
+      const u=allUsers.find(x=>x.uid===uid);
+      const nm=(u&&u.name)||"Dost",ph=(u&&u.photo)||"";
+      const tm=vw[uid]?formatTime(vw[uid]):"";
+      html+=`<div class="row" style="padding:10px 14px">
+        <div class="avatar letter" style="background:${colorFor(uid)};${ph?`background-image:url('${ph}');background-size:cover;`:''}">${ph?"":esc(nm.charAt(0).toUpperCase())}</div>
+        <div class="rowtext"><b>${esc(nm)}</b><div class="preview">${tm}</div></div>
+      </div>`;
+    });
+    let m=$id("mcViewersModal");
+    if(!m){m=document.createElement("div");m.id="mcViewersModal";document.body.appendChild(m);}
+    m.innerHTML=`<div class="mcVM-card">${html}</div>`;
+    m.style.display="flex";
+  };
+  window.mcCloseViewers=function(){const m=$id("mcViewersModal");if(m)m.style.display="none";};
+
+  window.mcDeleteCurrentStatus=function(){
+    const item=SV.items[SV.itemIdx]; if(!item)return;
+    if(!confirm("Ye status delete karna hai?"))return;
+    const b=writeBatch(db);b.delete(doc(db,"statuses",item.id));
+    b.commit().then(()=>{toast("Status delete ho gaya");mcCloseViewer();}).catch(()=>toast("Delete nahi hua"));
+  };
+
+  window.mcSendStatusReply=async function(){
+    const inp=$id("mcSvReply"); if(!inp)return;
+    const text=inp.value.trim(); if(!text)return;
+    const item=SV.items[SV.itemIdx]; if(!item)return;
+    inp.value="";
+    const otherUid=SV.ownerUid,otherName=SV.ownerName||nameOf(otherUid)||"Dost";
+    const chatId=[myUid,otherUid].sort().join("_");
+    const msgText="↩️ Status reply: "+text;
+    try{
+      const names={};names[myUid]=myName;names[otherUid]=otherName;
+      await setDoc(doc(db,"chats",chatId),{members:[myUid,otherUid].sort(),names},{merge:true});
+      const batch=writeBatch(db);
+      batch.set(doc(collection(db,"chats",chatId,"messages")),{
+        text:msgText,name:myName,uid:myUid,time:serverTimestamp(),
+        replyTo:{id:item.id,uid:otherUid,name:otherName,text:item.text||"📷 Photo"}
+      });
+      const upd={lastText:msgText.slice(0,200),lastUid:myUid,lastName:myName,lastTime:serverTimestamp()};
+      upd["unread."+otherUid]=increment(1);
+      batch.update(doc(db,"chats",chatId),upd);
+      await batch.commit();
+      toast("Reply bhej diya ✓");
+    }catch(e){console.log(e);toast("Reply nahi gaya");}
+  };
+
+  // Back button handling (new IDs so old handlers don't clash)
+  window.addEventListener("popstate",e=>{
+    const vm=$id("mcViewersModal");
+    if(vm&&vm.style.display==="flex"){mcCloseViewers();e.stopImmediatePropagation();try{history.pushState({mc:true},"");}catch(x){}return;}
+    const cp=$id("mcStatusCompose");
+    if(cp&&cp.style.display==="flex"){mcCloseCompose();e.stopImmediatePropagation();try{history.pushState({mc:true},"");}catch(x){}return;}
+    const sv=$id("mcSV");
+    if(sv&&sv.style.display==="flex"){mcCloseViewer();e.stopImmediatePropagation();try{history.pushState({mc:true},"");}catch(x){}return;}
+    const sp=$id("mcStatusPage");
+    if(sp&&sp.style.display==="flex"){mcCloseStatusPage();e.stopImmediatePropagation();try{history.pushState({mc:true},"");}catch(x){}return;}
+  },true);
+
+  // Real-time status listener (always on when logged in)
+  function startStatusListener(uid){
+    if(mcUnsub){try{mcUnsub();}catch(e){}mcUnsub=null;}
+    if(!uid)return;
+    mcUnsub=onSnapshot(collection(db,"statuses"),snap=>{
+      mcStatuses=snap.docs.map(d=>{const x=d.data({serverTimestamps:"estimate"});x.id=d.id;return x;});
+      updateStatusBadge();
+      const sp=$id("mcStatusPage");
+      if(sp&&sp.style.display==="flex")renderStatusPageBody();
+    },err=>console.log("statuses listener",err));
+  }
+  onAuthStateChanged(auth,user=>{
+    if(user)startStatusListener(user.uid);
+    else{
+      if(mcUnsub){try{mcUnsub();}catch(e){}mcUnsub=null;}
+      mcStatuses=[];mcCloseViewer();mcCloseCompose();mcCloseStatusPage();updateStatusBadge();
+    }
+  });
+
+  // Replace Updates tab click
+  const ot=$id("tabUpdates");
+  if(ot){
+    const nt=ot.cloneNode(true);
+    ot.parentNode.replaceChild(nt,ot);
+    nt.addEventListener("click",()=>{setActiveTab(1);mcOpenStatusPage();});
+  }
+  window.mcNewStatus=mcOpenCompose;
 })();
 </script>
 </body>
