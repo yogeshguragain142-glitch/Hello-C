@@ -4038,6 +4038,101 @@ onAuthStateChanged(auth,user=>{
     }));
   });
   setTimeout(()=>{ window.__mcNotifReady=true; obs.observe(document.body,{childList:true,subtree:true}); },5000);
+})();// === Update 10: Header lock icon + Back fix + System Notifications ===
+(function(){
+  const st=document.createElement('style');
+  st.textContent='#mcLockSetBtn,#mcNotifBtn{display:none!important;}';
+  document.head.appendChild(st);
+
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.getRegistration().then(reg=>{
+      if(!reg) navigator.serviceWorker.register('./mc-sw.js').catch(()=>{});
+    }).catch(()=>{ try{ navigator.serviceWorker.register('./mc-sw.js').catch(()=>{}); }catch(e){} });
+  }
+
+  (function(){
+    const Native=window.Notification;
+    function MCNotif(title,opts){
+      opts=opts||{};
+      const show=(reg)=>reg.showNotification(title,{
+        body:opts.body||'',
+        tag:opts.tag||'mc-msg',
+        renotify:true,
+        vibrate:[180,80,180],
+        data:{url:location.href}
+      });
+      const fallback=()=>{ try{ if(Native) new Native(title,opts); }catch(e){} };
+      if('serviceWorker' in navigator){
+        let done=false;
+        navigator.serviceWorker.ready.then(reg=>{ done=true; return show(reg); }).catch(fallback);
+        setTimeout(()=>{ if(!done){ navigator.serviceWorker.getRegistration().then(reg=>{ if(reg) show(reg); else fallback(); }).catch(fallback); } },1500);
+      } else fallback();
+    }
+    Object.defineProperty(MCNotif,'permission',{get(){ return Native?Native.permission:'denied'; }});
+    MCNotif.requestPermission = Native ? Native.requestPermission.bind(Native) : ()=>Promise.resolve('denied');
+    window.Notification=MCNotif;
+  })();
+
+  function findMoonBtn(){
+    const els=[...document.querySelectorAll('button,div,span')];
+    for(const el of els){
+      if(el.children.length===0 && el.textContent.trim()==='🌙'){
+        return el.closest('button')||el.parentElement;
+      }
+    }
+    return null;
+  }
+  function ensureHeaderIcons(){
+    const ol=document.getElementById('mcLockSetBtn'); if(ol) ol.style.display='none';
+    const on=document.getElementById('mcNotifBtn'); if(on) on.style.display='none';
+    const moon=findMoonBtn(); if(!moon||!moon.parentElement) return;
+    const parent=moon.parentElement;
+    const sty='background:transparent;border:0;color:inherit;font-size:20px;padding:8px;cursor:pointer;line-height:1;';
+    if(!document.getElementById('mcHdrLock')){
+      const b=document.createElement('button');
+      b.id='mcHdrLock'; b.textContent='🔒'; b.title='App Lock'; b.style.cssText=sty;
+      b.onclick=()=>{ const o=document.getElementById('mcLockSetBtn'); if(o) o.click(); else alert('1 sec baad try karo'); };
+      parent.insertBefore(b,moon);
+    }
+    if(!document.getElementById('mcHdrBell') && Notification.permission!=='granted'){
+      const b=document.createElement('button');
+      b.id='mcHdrBell'; b.textContent='🔔'; b.title='Notifications ON'; b.style.cssText=sty;
+      b.onclick=async()=>{
+        try{
+          const perm=await Notification.requestPermission();
+          if(perm==='granted'){ b.remove(); new Notification('Mera Chat',{body:'Notifications ON ho gaye ✅'}); }
+          else alert('Browser settings se allow karo');
+        }catch(e){ alert('Error: '+e.message); }
+      };
+      parent.insertBefore(b,moon);
+    }
+    if(Notification.permission==='granted'){
+      const b=document.getElementById('mcHdrBell'); if(b) b.remove();
+    }
+  }
+  setInterval(ensureHeaderIcons,1200); ensureHeaderIcons();
+
+  let mcPanelPushed=false, mcInternalBack=false;
+  const obs=new MutationObserver(()=>{
+    const p=document.getElementById('mcLockPanel');
+    if(p && !mcPanelPushed){
+      mcPanelPushed=true;
+      try{ history.pushState({mcLockPanel:true},''); }catch(e){}
+    }
+    if(!p && mcPanelPushed){
+      mcPanelPushed=false;
+      if(history.state && history.state.mcLockPanel){
+        mcInternalBack=true;
+        try{ history.back(); }catch(e){ mcInternalBack=false; }
+      }
+    }
+  });
+  if(document.body) obs.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener('popstate',(e)=>{
+    const p=document.getElementById('mcLockPanel');
+    if(p){ p.remove(); mcPanelPushed=false; e.stopImmediatePropagation(); return; }
+    if(mcInternalBack){ mcInternalBack=false; e.stopImmediatePropagation(); }
+  },true);
 })();
 </script>
 </body>
