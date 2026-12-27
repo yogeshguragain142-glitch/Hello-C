@@ -3910,6 +3910,135 @@ onAuthStateChanged(auth,user=>{
   }
   window.mcNewStatus=mcOpenCompose;
 })();
+// === Update 9: App Lock + Notification (add-on) ===
+(function(){
+  const PIN_KEY='mc_lock_pin', LOCK_ON='mc_lock_on';
+  const hash=(s)=>{let h=0;for(let i=0;i<s.length;i++)h=((h<<5)-h+s.charCodeAt(i))|0;return String(h);};
+
+  function buildLockUI(){
+    if(document.getElementById('mcLock'))return;
+    const ov=document.createElement('div');
+    ov.id='mcLock';
+    ov.innerHTML=`<div style="position:fixed;inset:0;z-index:100000;background:#0b141a;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;font-family:system-ui;">
+      <div style="font-size:52px;margin-bottom:10px;">🔒</div>
+      <div style="font-size:18px;margin-bottom:6px;">Mera Chat Locked</div>
+      <div id="mcLockMsg" style="font-size:13px;color:#8696a0;margin-bottom:18px;">PIN daalo</div>
+      <input id="mcLockInp" type="password" inputmode="numeric" maxlength="6" placeholder="••••" style="width:160px;height:52px;font-size:26px;text-align:center;letter-spacing:14px;border-radius:12px;border:1px solid #2a3942;background:#111b21;color:#fff;outline:none;">
+      <button id="mcLockBtn" style="margin-top:18px;padding:12px 36px;border-radius:24px;border:0;background:#008069;color:#fff;font-size:16px;font-weight:600;">Unlock</button>
+      <div style="font-size:11px;color:#8696a0;margin-top:14px;">PIN bhool gaye? App data clear karo</div>
+    </div>`;
+    document.body.appendChild(ov);
+    const inp=document.getElementById('mcLockInp'),btn=document.getElementById('mcLockBtn'),msg=document.getElementById('mcLockMsg');
+    const tryUnlock=()=>{
+      if(hash(inp.value)===localStorage.getItem(PIN_KEY)) ov.remove();
+      else { msg.textContent='❌ Galat PIN, dobara try karo'; msg.style.color='#ff6b6b'; inp.value=''; }
+    };
+    btn.onclick=tryUnlock;
+    inp.onkeydown=(e)=>{if(e.key==='Enter')tryUnlock();};
+    setTimeout(()=>inp.focus(),100);
+  }
+  function checkLock(){
+    if(localStorage.getItem(PIN_KEY) && localStorage.getItem(LOCK_ON)!=='0') buildLockUI();
+  }
+  if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',checkLock); else checkLock();
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') checkLock(); });
+
+  function openLockPanel(){
+    if(document.getElementById('mcLockPanel'))return;
+    const hasPin=!!localStorage.getItem(PIN_KEY), on=localStorage.getItem(LOCK_ON)!=='0';
+    const p=document.createElement('div'); p.id='mcLockPanel';
+    p.innerHTML=`<div style="position:fixed;inset:0;z-index:100001;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;">
+      <div style="background:#111b21;color:#fff;border-radius:16px;padding:22px;width:88%;max-width:360px;font-family:system-ui;">
+        <div style="font-size:18px;font-weight:700;margin-bottom:14px;">🔒 App Lock Settings</div>
+        <div style="font-size:13px;color:#8696a0;margin-bottom:10px;">Status: ${hasPin?(on?'✅ ON':'⏸️ OFF'):'❌ PIN set nahi'}</div>
+        <input id="mcPinNew" type="password" inputmode="numeric" maxlength="6" placeholder="Naya PIN (4-6 digits)" style="width:100%;box-sizing:border-box;height:46px;font-size:18px;text-align:center;letter-spacing:8px;border-radius:10px;border:1px solid #2a3942;background:#0b141a;color:#fff;margin-bottom:10px;outline:none;">
+        <button id="mcPinSave" style="width:100%;padding:12px;border-radius:10px;border:0;background:#008069;color:#fff;font-size:15px;font-weight:600;margin-bottom:8px;">Save PIN</button>
+        <button id="mcPinToggle" style="width:100%;padding:12px;border-radius:10px;border:0;background:#2a3942;color:#fff;font-size:15px;font-weight:600;margin-bottom:8px;">${on?'⏸️ Lock OFF karo':'✅ Lock ON karo'}</button>
+        <button id="mcPinRemove" style="width:100%;padding:12px;border-radius:10px;border:0;background:#a52a2a;color:#fff;font-size:15px;font-weight:600;margin-bottom:8px;">🗑️ PIN Remove</button>
+        <button id="mcPinClose" style="width:100%;padding:12px;border-radius:10px;border:0;background:#3b4a54;color:#fff;font-size:15px;font-weight:600;">Band karo</button>
+      </div></div>`;
+    document.body.appendChild(p);
+    const close=()=>p.remove();
+    p.querySelector('#mcPinClose').onclick=close;
+    p.querySelector('#mcPinSave').onclick=()=>{
+      const v=p.querySelector('#mcPinNew').value.trim();
+      if(v.length<4||v.length>6||!/^\d+$/.test(v)){alert('4 se 6 digit ka number daalo');return;}
+      localStorage.setItem(PIN_KEY,hash(v)); localStorage.setItem(LOCK_ON,'1');
+      alert('✅ PIN save ho gaya. Agli baar app kholne pe lock lagega.'); close();
+    };
+    p.querySelector('#mcPinToggle').onclick=()=>{
+      if(!localStorage.getItem(PIN_KEY)){alert('Pehle PIN set karo');return;}
+      const cur=localStorage.getItem(LOCK_ON)!=='0';
+      localStorage.setItem(LOCK_ON,cur?'0':'1');
+      alert(cur?'⏸️ Lock OFF':'✅ Lock ON'); close();
+    };
+    p.querySelector('#mcPinRemove').onclick=()=>{
+      if(!confirm('PIN remove karna hai?'))return;
+      localStorage.removeItem(PIN_KEY); localStorage.removeItem(LOCK_ON);
+      alert('🗑️ PIN remove ho gaya'); close();
+    };
+  }
+
+  function injectLockBtn(){
+    if(document.getElementById('mcLockSetBtn'))return;
+    const b=document.createElement('button');
+    b.id='mcLockSetBtn'; b.textContent='🔒 App Lock';
+    b.style.cssText='position:fixed;bottom:78px;right:14px;z-index:9000;padding:10px 14px;border-radius:20px;border:0;background:#008069;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.3);cursor:pointer;';
+    b.onclick=openLockPanel; document.body.appendChild(b);
+  }
+  setTimeout(injectLockBtn,1200);
+
+  function injectNotifBtn(){
+    if(document.getElementById('mcNotifBtn'))return;
+    if(!('Notification' in window))return;
+    if(Notification.permission==='granted')return;
+    const b=document.createElement('button');
+    b.id='mcNotifBtn'; b.textContent='🔔 Notification ON karo';
+    b.style.cssText='position:fixed;bottom:20px;right:14px;z-index:9000;padding:10px 14px;border-radius:20px;border:0;background:#008069;color:#fff;font-size:13px;font-weight:600;box-shadow:0 4px 12px rgba(0,0,0,.3);cursor:pointer;';
+    b.onclick=async()=>{
+      try{
+        const perm=await Notification.requestPermission();
+        if(perm==='granted'){ b.remove(); new Notification('Mera Chat',{body:'Notifications ON ho gaye ✅'}); }
+        else alert('Permission deny ho gayi. Browser settings se allow karo.');
+      }catch(e){ alert('Error: '+e.message); }
+    };
+    document.body.appendChild(b);
+  }
+  setTimeout(injectNotifBtn,1300);
+
+  const seen=new WeakSet();
+  let myUid=null;
+  try{ if(typeof auth!=='undefined'&&auth.currentUser) myUid=auth.currentUser.uid; }catch(e){}
+
+  function showNotif(title,body){
+    if(document.getElementById('mcLock'))return; // locked hai, skip
+    try{
+      const t=document.createElement('div');
+      t.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);z-index:100002;background:#111b21;color:#fff;padding:12px 18px;border-radius:12px;box-shadow:0 6px 20px rgba(0,0,0,.4);font-size:14px;font-family:system-ui;max-width:90%;';
+      t.innerHTML=`<b>${title}</b><br><span style="color:#8696a0;font-size:12px;">${body}</span>`;
+      document.body.appendChild(t);
+      setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity='0';setTimeout(()=>t.remove(),400);},3000);
+    }catch(e){}
+    if('Notification' in window && Notification.permission==='granted'){
+      try{ new Notification(title,{body,tag:'mc-msg'}); }catch(e){}
+    }
+  }
+
+  const obs=new MutationObserver((muts)=>{
+    muts.forEach(m=>m.addedNodes.forEach(n=>{
+      if(!(n instanceof HTMLElement))return;
+      if(seen.has(n))return; seen.add(n);
+      if(!window.__mcNotifReady)return;
+      const isMsg=n.matches&&(n.matches('[data-mid]')||n.matches('.msg')||n.matches('.bubble')||n.matches('.cd')||(n.querySelector&&n.querySelector('[data-mid],.msg,.bubble')));
+      if(!isMsg)return;
+      const dUid=(n.getAttribute&&n.getAttribute('data-uid'))||(n.dataset&&n.dataset.uid);
+      if(myUid&&dUid===myUid)return;
+      const txt=(n.textContent||'').trim().slice(0,80)||'Naya message';
+      showNotif('💬 Naya message',txt);
+    }));
+  });
+  setTimeout(()=>{ window.__mcNotifReady=true; obs.observe(document.body,{childList:true,subtree:true}); },5000);
+})();
 </script>
 </body>
 </html>
