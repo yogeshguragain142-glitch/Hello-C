@@ -4133,6 +4133,175 @@ onAuthStateChanged(auth,user=>{
     if(p){ p.remove(); mcPanelPushed=false; e.stopImmediatePropagation(); return; }
     if(mcInternalBack){ mcInternalBack=false; e.stopImmediatePropagation(); }
   },true);
+})();// === Update 11: Real Video Call (add-on) ===
+(function(){
+  const st=document.createElement('style');
+  st.textContent=`
+  #vidHdrBtn{background:transparent;border:0;color:inherit;font-size:20px;padding:8px;cursor:pointer;}
+  #mcRemoteVid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1;background:#000;display:none;}
+  #mcLocalVid{position:absolute;top:18px;right:14px;width:92px;height:132px;object-fit:cover;border-radius:12px;z-index:8;border:2px solid rgba(255,255,255,.6);background:#111;display:none;box-shadow:0 4px 12px rgba(0,0,0,.5);}
+  #mcVidBar{position:absolute;top:18px;left:14px;z-index:9;display:none;gap:8px;}
+  #mcVidBar button{background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;}
+  #mcCallLive.videoOn #mcRemoteVid,#mcCallLive.videoOn #mcLocalVid{display:block;}
+  #mcCallLive.videoOn #mcVidBar{display:flex;}
+  #mcCallLive.videoOn > *:not(video):not(#mcVidBar){position:relative;z-index:5;}
+  `;
+  document.head.appendChild(st);
+
+  let myUid=null;
+  try{ if(typeof auth!=='undefined'&&auth.currentUser) myUid=auth.currentUser.uid; }catch(e){}
+  try{ if(typeof auth!=='undefined'&&auth.onAuthStateChanged) auth.onAuthStateChanged(u=>{ myUid=u?u.uid:null; }); }catch(e){}
+
+  // 1. Header me 📹 button
+  function ensureVidBtn(){
+    const cb=document.getElementById('callHdrBtn');
+    if(!cb||document.getElementById('vidHdrBtn'))return;
+    const b=document.createElement('button');
+    b.id='vidHdrBtn'; b.textContent='📹'; b.title='Video Call';
+    b.onclick=()=>{ window.__mcForceVideo=true; cb.click(); };
+    cb.parentNode.insertBefore(b,cb.nextSibling);
+  }
+  setInterval(ensureVidBtn,1000); ensureVidBtn();
+
+  // 2. getUserMedia intercept
+  if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    const origGUM=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+    navigator.mediaDevices.getUserMedia=async function(c){
+      if(window.__mcForceVideo){
+        c={audio:true,video:{facingMode:window.__mcFacing||'user',width:{ideal:640},height:{ideal:480}}};
+      }
+      const stream=await origGUM(c);
+      window.__mcLocalStream=stream;
+      if(stream.getVideoTracks().length){
+        window.__mcForceVideo=true;
+        attachLocal(stream);
+      }
+      return stream;
+    };
+  }
+
+  // 3. RTCPeerConnection intercept
+  const OrigPC=window.RTCPeerConnection;
+  if(OrigPC){
+    window.RTCPeerConnection=function(...args){
+      const pc=new OrigPC(...args);
+      window.__mcPC=pc;
+      const ensureVid=()=>{
+        const s=window.__mcLocalStream;
+        const vt=s&&s.getVideoTracks&&s.getVideoTracks()[0];
+        if(!vt||!pc.getSenders)return;
+        const has=pc.getSenders().some(x=>x.track&&x.track.kind==='video');
+        if(!has&&pc.addTrack){ try{ pc.addTrack(vt,s); }catch(e){} }
+      };
+      const oOffer=pc.createOffer.bind(pc);
+      pc.createOffer=async function(...a){ ensureVid(); return oOffer(...a); };
+      const oAns=pc.createAnswer.bind(pc);
+      pc.createAnswer=async function(...a){ ensureVid(); return oAns(...a); };
+      pc.addEventListener('track',(ev)=>{
+        const s=(ev.streams&&ev.streams[0])||new MediaStream([ev.track]);
+        if(ev.track.kind==='video') attachRemote(s);
+      });
+      return pc;
+    };
+    window.RTCPeerConnection.prototype=OrigPC.prototype;
+  }
+
+  function attachLocal(stream){
+    const live=document.getElementById('mcCallLive'); if(!live)return;
+    live.classList.add('videoOn');
+    let v=document.getElementById('mcLocalVid');
+    if(!v){
+      v=document.createElement('video');
+      v.id='mcLocalVid'; v.autoplay=true; v.playsInline=true; v.muted=true;
+      live.appendChild(v);
+    }
+    if(v.srcObject!==stream) v.srcObject=stream;
+    v.play&&v.play().catch(()=>{});
+    injectControls(live);
+  }
+
+  function attachRemote(stream){
+    const live=document.getElementById('mcCallLive'); if(!live)return;
+    live.classList.add('videoOn');
+    let v=document.getElementById('mcRemoteVid');
+    if(!v){
+      v=document.createElement('video');
+      v.id='mcRemoteVid'; v.autoplay=true; v.playsInline=true; v.muted=true;
+      live.insertBefore(v,live.firstChild);
+    }
+    if(v.srcObject!==stream) v.srcObject=stream;
+    v.play&&v.play().catch(()=>{});
+    injectControls(live);
+  }
+
+  function injectControls(live){
+    if(document.getElementById('mcVidBar'))return;
+    const bar=document.createElement('div');
+    bar.id='mcVidBar';
+    bar.innerHTML=`<button id="mcFlipBtn" title="Camera badlo">🔄</button>
+    <button id="mcCamBtn" title="Video on/off">📹</button>`;
+    live.appendChild(bar);
+    document.getElementById('mcFlipBtn').onclick=()=>{
+      window.__mcFacing=(window.__mcFacing==='environment')?'user':'environment';
+      const vt=window.__mcLocalStream&&window.__mcLocalStream.getVideoTracks()[0];
+      if(vt) vt.applyConstraints({facingMode:window.__mcFacing}).catch(()=>{});
+    };
+    document.getElementById('mcCamBtn').onclick=()=>{
+      const vt=window.__mcLocalStream&&window.__mcLocalStream.getVideoTracks()[0];
+      if(vt){ vt.enabled=!vt.enabled; document.getElementById('mcCamBtn').style.opacity=vt.enabled?'1':'.4'; }
+    };
+  }
+
+  // 4. Calls collection sync for video flag
+  let unsubCalls=null;
+  function listenCalls(uid){
+    if(unsubCalls||typeof collection==='undefined')return;
+    try{
+      unsubCalls=onSnapshot(query(collection(db,'calls'),where('members','array-contains',uid)),snap=>{
+        let hasRing=false;
+        snap.forEach(d=>{
+          const v=d.data();
+          if(v.status==='mc_ring'){
+            hasRing=true;
+            if(v.from===uid&&window.__mcForceVideo&&!v.video){
+              updateDoc(doc(db,'calls',d.id),{video:true}).catch(()=>{});
+            }
+            if(v.to===uid&&v.video){
+              window.__mcForceVideo=true;
+              const live=document.getElementById('mcCallLive');
+              if(live&&!live.dataset.vidTxt){
+                live.dataset.vidTxt='1';
+                live.querySelectorAll('div,span,p').forEach(el=>{
+                  if(el.children.length===0&&/Incoming/i.test(el.textContent)){
+                    el.textContent='📹 Incoming video call';
+                  }
+                });
+              }
+            }
+          }
+        });
+        const live=document.getElementById('mcCallLive');
+        if(!hasRing&&(!live||live.offsetParent===null)){
+          window.__mcForceVideo=false;
+        }
+      });
+    }catch(e){}
+  }
+  if(myUid) listenCalls(myUid);
+  else{
+    try{ if(typeof auth!=='undefined'&&auth.onAuthStateChanged) auth.onAuthStateChanged(u=>{ if(u){ myUid=u.uid; listenCalls(myUid); } }); }catch(e){}
+  }
+
+  // 5. Call screen sync loop
+  setInterval(()=>{
+    const live=document.getElementById('mcCallLive');
+    if(!live)return;
+    if(window.__mcLocalStream&&window.__mcLocalStream.getVideoTracks().length) attachLocal(window.__mcLocalStream);
+    const ra=document.getElementById('mcRemoteAudio');
+    if(ra&&ra.srcObject&&ra.srcObject.getVideoTracks&&ra.srcObject.getVideoTracks().length){
+      attachRemote(ra.srcObject);
+    }
+  },600);
 })();
 </script>
 </body>
