@@ -4805,6 +4805,27 @@ onAuthStateChanged(auth,user=>{
 
   setInterval(enhance,400);
   enhance();
+})();(function(){
+  visibleMsgs = function(){
+    const all = mode==="group" ? allMessages : privMessages;
+    let msgs = (all || []).filter(m => m && !hidden[m.id]);
+    const seen = new Set();
+    const dedup = [];
+    for(let i = msgs.length - 1; i >= 0; i--){
+      const m = msgs[i];
+      if(m.id){
+        if(seen.has(m.id)) continue;
+        seen.add(m.id);
+      }
+      dedup.unshift(m);
+    }
+    msgs = dedup;
+    if(csQuery){
+      const q = csQuery.toLowerCase();
+      msgs = msgs.filter(m => m.system ? (m.text||"").toLowerCase().includes(q) : ((m.text||"").toLowerCase().includes(q) || (m.name||"").toLowerCase().includes(q)));
+    }
+    return msgs;
+  };
 })();
 </script>
 </body>
