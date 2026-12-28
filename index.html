@@ -5079,6 +5079,164 @@ onAuthStateChanged(auth,user=>{
       return msgs;
     };
   }catch(e){}
+})();(function(){
+  // 1. Popup confirmation (OK dabane tak rukega)
+  setTimeout(function(){
+    try{
+      if(!document.getElementById('mcV4Badge')){
+        var b=document.createElement('div');
+        b.id='mcV4Badge';
+        b.textContent='V4 ✅';
+        b.style.cssText='position:fixed;top:4px;right:8px;background:#00a884;color:#fff;font-size:11px;font-weight:bold;padding:2px 7px;border-radius:10px;z-index:2147483647;pointer-events:none;';
+        document.body.appendChild(b);
+      }
+      alert('✅ Naya Code V4 Load Ho Gaya!');
+    }catch(e){}
+  },600);
+
+  // 2. Google Translate bar 100% band
+  try{
+    var html=document.documentElement;
+    html.setAttribute('translate','no');
+    html.classList.add('notranslate');
+    html.style.top='0px';
+    if(document.body){document.body.classList.add('notranslate');document.body.style.top='0px';}
+    if(!document.querySelector('meta[name="google"]')){
+      var m=document.createElement('meta');m.name='google';m.content='notranslate';document.head.appendChild(m);
+    }
+    var st=document.createElement('style');
+    st.id='mcNoTransStyle';
+    st.textContent='.goog-te-banner-frame,.skiptranslate,#goog-gt-tt,.goog-te-balloon-frame,iframe[src*="translate.google"],iframe[src*="translate.googleapis"],#google_translate_element{display:none!important;visibility:hidden!important;height:0!important;width:0!important;opacity:0!important;pointer-events:none!important;}html,body{top:0!important;margin-top:0!important;overscroll-behavior:none!important;}';
+    document.head.appendChild(st);
+    function killGT(){
+      try{
+        document.documentElement.style.top='0px';
+        if(document.body)document.body.style.top='0px';
+        var els=document.querySelectorAll('.skiptranslate,.goog-te-banner-frame,iframe[src*="translate.google"],iframe[src*="translate.googleapis"]');
+        for(var i=0;i<els.length;i++){els[i].style.display='none';}
+      }catch(_){}
+    }
+    setInterval(killGT,800);
+    if(window.MutationObserver){
+      new MutationObserver(killGT).observe(document.documentElement,{childList:true,subtree:true});
+    }
+  }catch(e){}
+
+  // 3. Video Call temporary lock
+  try{
+    function vidLockToast(){
+      var t=document.getElementById('mcVidLockToast');
+      if(!t){
+        t=document.createElement('div');
+        t.id='mcVidLockToast';
+        t.textContent='📹 Video call abhi temporary locked hai 🔒';
+        t.style.cssText='position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#202c33;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:2147483647;box-shadow:0 4px 14px rgba(0,0,0,.5);border:1px solid #00a884;white-space:nowrap;display:none;';
+        document.body.appendChild(t);
+      }
+      t.style.display='block';
+      clearTimeout(window.__mcVidT);
+      window.__mcVidT=setTimeout(function(){t.style.display='none';},2500);
+    }
+    window.showVideoLockToast=vidLockToast;
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+      var origGUM=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia=function(c){
+        if(c&&c.video){vidLockToast();return Promise.reject(new Error('Video call locked'));}
+        return origGUM(c);
+      };
+    }
+    document.addEventListener('click',function(e){
+      var el=e.target;
+      for(var i=0;i<7&&el&&el!==document;i++){
+        var txt=(el.textContent||'').trim();
+        var attrs=((el.id||'')+' '+(el.className&&el.className.toString?el.className.toString():'')+' '+(el.title||'')+' '+(el.getAttribute&&el.getAttribute('aria-label')||'')+' '+(el.getAttribute&&el.getAttribute('onclick')||'')).toLowerCase();
+        var isVid=(txt.length<=30&&(txt.indexOf('📹')>=0||txt.indexOf('🎥')>=0||txt.indexOf('📷')>=0||txt.indexOf('📸')>=0||txt.indexOf('🎦')>=0||txt.toLowerCase().indexOf('video')>=0))||attrs.indexOf('video')>=0||attrs.indexOf('vidcall')>=0||attrs.indexOf('vid-call')>=0||attrs.indexOf('camera')>=0||attrs.indexOf('cam')>=0;
+        var isVoice=(txt.indexOf('📞')>=0||txt.indexOf('☎')>=0||txt.toLowerCase().indexOf('voice')>=0||attrs.indexOf('voice')>=0||attrs.indexOf('audio')>=0);
+        if(isVid&&!isVoice){
+          e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+          vidLockToast();return;
+        }
+        el=el.parentElement;
+      }
+    },true);
+  }catch(e){}
+
+  // 4. Notification repeat + chat khulte hi purana notif band
+  try{
+    var seen={};
+    function shouldBlock(title,opts){
+      if(document.visibilityState==='visible') return true;
+      var key=((title||'')+'|'+((opts&&opts.body)||'')).slice(0,180);
+      var now=Date.now();
+      if(seen[key]&&now-seen[key]<60000) return true;
+      seen[key]=now;
+      return false;
+    }
+    var OrigN=window.Notification;
+    if(OrigN){
+      function N4(title,opts){
+        opts=Object.assign({},opts||{});
+        if(shouldBlock(title,opts)) return;
+        opts.tag=opts.tag||('mc_'+(title||'')+'_'+(opts.body||'')).slice(0,64);
+        opts.renotify=false;
+        if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+          navigator.serviceWorker.ready.then(function(reg){try{reg.showNotification(title,opts);}catch(_){}}).catch(function(){});
+          return;
+        }
+        return new OrigN(title,opts);
+      }
+      N4.permission=OrigN.permission;
+      N4.requestPermission=OrigN.requestPermission?OrigN.requestPermission.bind(OrigN):function(){return Promise.resolve('denied');};
+      window.Notification=N4;
+    }
+    if(navigator.serviceWorker){
+      navigator.serviceWorker.ready.then(function(reg){
+        if(reg&&reg.showNotification&&!reg.__mcN4){
+          reg.__mcN4=true;
+          var o=reg.showNotification.bind(reg);
+          reg.showNotification=function(title,opts){
+            opts=Object.assign({},opts||{});
+            if(shouldBlock(title,opts)) return Promise.resolve();
+            opts.tag=opts.tag||('mc_'+(title||'')+'_'+(opts.body||'')).slice(0,64);
+            opts.renotify=false;
+            return o(title,opts);
+          };
+        }
+      }).catch(function(){});
+    }
+  }catch(e){}
+
+  // 5. Message repeat 100% dedupe
+  try{
+    visibleMsgs=function(){
+      const all=mode==='group'?allMessages:privMessages;
+      let msgs=(all||[]).filter(m=>m&&!hidden[m.id]);
+      const seenId={};
+      const out=[];
+      for(let i=msgs.length-1;i>=0;i--){
+        const m=msgs[i];
+        if(m.id){
+          if(seenId[m.id]) continue;
+          seenId[m.id]=true;
+        }
+        const sig=(m.uid||'')+'|'+(m.text||'')+'|'+(m.image?'1':'0')+'|'+(m.audio?'1':'0');
+        let dup=false;
+        for(let j=0;j<out.length;j++){
+          const x=out[j];
+          const xsig=(x.uid||'')+'|'+(x.text||'')+'|'+(x.image?'1':'0')+'|'+(x.audio?'1':'0');
+          if(xsig===sig&&(!m.time||!x.time||Math.abs(m.time-x.time)<=4000)){dup=true;break;}
+        }
+        if(dup) continue;
+        out.unshift(m);
+      }
+      msgs=out;
+      if(csQuery){
+        const q=csQuery.toLowerCase();
+        msgs=msgs.filter(m=>m.system?(m.text||'').toLowerCase().includes(q):((m.text||'').toLowerCase().includes(q)||(m.name||'').toLowerCase().includes(q)));
+      }
+      return msgs;
+    };
+  }catch(e){}
 })();
 </script>
 </body>
