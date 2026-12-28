@@ -4932,6 +4932,153 @@ onAuthStateChanged(auth,user=>{
       }
     },true);
   }catch(e){}
+})();(function(){
+  // 0. Google Translate Bar Kill + Version Toast
+  try{
+    document.documentElement.setAttribute('translate','no');
+    document.documentElement.setAttribute('lang','hi');
+    document.documentElement.classList.add('notranslate');
+    const st=document.createElement('style');
+    st.textContent='.goog-te-banner-frame,.skiptranslate,#goog-gt-tt,.goog-te-balloon-frame{display:none!important;} html,body{top:0!important;overscroll-behavior:none!important;} iframe.skiptranslate{display:none!important;height:0!important;}';
+    document.head.appendChild(st);
+    if(document.body){document.body.style.top='0px';document.body.classList.add('notranslate');}
+    setTimeout(()=>{
+      if(!document.getElementById('mcV3Toast')){
+        const d=document.createElement('div');
+        d.id='mcV3Toast';
+        d.textContent='✅ Fix V3 Active';
+        d.style.cssText='position:fixed;top:12px;left:50%;transform:translateX(-50%);background:#00a884;color:#fff;padding:6px 14px;border-radius:18px;font-size:13px;z-index:2147483647;box-shadow:0 2px 10px rgba(0,0,0,.35);font-weight:bold;';
+        document.body.appendChild(d);
+        setTimeout(()=>d.remove(),2500);
+      }
+    },500);
+  }catch(e){}
+
+  // 1. Video Call 100% Lock (camera block + click block)
+  try{
+    function vidToast(){
+      let t=document.getElementById('mcVidLockToast');
+      if(!t){
+        t=document.createElement('div');
+        t.id='mcVidLockToast';
+        t.textContent='📹 Video call abhi temporary locked hai 🔒';
+        t.style.cssText='position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#202c33;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:2147483647;box-shadow:0 4px 14px rgba(0,0,0,.45);border:1px solid #00a884;white-space:nowrap;display:none;';
+        document.body.appendChild(t);
+      }
+      t.style.display='block';
+      clearTimeout(window.__mcVidT);
+      window.__mcVidT=setTimeout(()=>t.style.display='none',2400);
+    }
+    window.showVideoLockToast=vidToast;
+    if(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+      const origGUM=navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+      navigator.mediaDevices.getUserMedia=function(c){
+        if(c&&c.video){
+          vidToast();
+          return Promise.reject(new Error('Video call locked'));
+        }
+        return origGUM(c);
+      };
+    }
+    document.addEventListener('click',function(e){
+      let el=e.target;
+      for(let i=0;i<6&&el;i++){
+        const txt=(el.textContent||'').trim();
+        const meta=((el.id||'')+' '+(el.className&&el.className.toString?el.className.toString():'')+' '+(el.title||'')+' '+(el.getAttribute&&el.getAttribute('aria-label')||'')).toLowerCase();
+        if((txt.length<=25&&(txt.includes('📹')||txt.toLowerCase().includes('video call')))||meta.includes('video')||meta.includes('vidcall')){
+          if(!meta.includes('voice')&&!txt.toLowerCase().includes('voice')){
+            e.preventDefault();
+            e.stopPropagation();
+            e.stopImmediatePropagation();
+            vidToast();
+            return;
+          }
+        }
+        el=el.parentElement;
+      }
+    },true);
+  }catch(e){}
+
+  // 2. Old Notification Block (chat khulte hi purane notif band)
+  try{
+    const seen=new Set();
+    try{
+      const saved=JSON.parse(localStorage.getItem('mcSeenNotif')||'[]');
+      saved.forEach(x=>seen.add(x));
+    }catch(_){}
+    function blockNotif(title,opts){
+      if(document.visibilityState==='visible') return true;
+      const k=((title||'')+'|'+((opts&&opts.body)||'')).slice(0,160);
+      if(seen.has(k)) return true;
+      seen.add(k);
+      if(seen.size>200){
+        const arr=Array.from(seen).slice(-150);
+        seen.clear(); arr.forEach(x=>seen.add(x));
+      }
+      try{localStorage.setItem('mcSeenNotif',JSON.stringify(Array.from(seen).slice(-100)));}catch(_){}
+      return false;
+    }
+    const OrigN=window.Notification;
+    if(OrigN){
+      function N2(title,opts){
+        opts=Object.assign({},opts||{});
+        if(blockNotif(title,opts)) return;
+        if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+          navigator.serviceWorker.ready.then(reg=>{try{reg.showNotification(title,opts);}catch(_){}}).catch(()=>{});
+          return;
+        }
+        return new OrigN(title,opts);
+      }
+      N2.permission=OrigN.permission;
+      N2.requestPermission=OrigN.requestPermission?OrigN.requestPermission.bind(OrigN):()=>Promise.resolve('denied');
+      window.Notification=N2;
+    }
+    if(navigator.serviceWorker){
+      navigator.serviceWorker.ready.then(reg=>{
+        if(reg&&reg.showNotification&&!reg.__mcN2){
+          reg.__mcN2=true;
+          const o=reg.showNotification.bind(reg);
+          reg.showNotification=function(title,opts){
+            opts=Object.assign({},opts||{});
+            if(blockNotif(title,opts)) return Promise.resolve();
+            return o(title,opts);
+          };
+        }
+      }).catch(()=>{});
+    }
+  }catch(e){}
+
+  // 3. Messages Repeat 100% Dedupe (id + same text/time window)
+  try{
+    visibleMsgs=function(){
+      const all=mode==='group'?allMessages:privMessages;
+      let msgs=(all||[]).filter(m=>m&&!hidden[m.id]);
+      const seenId=new Set();
+      const out=[];
+      for(let i=msgs.length-1;i>=0;i--){
+        const m=msgs[i];
+        if(m.id){
+          if(seenId.has(m.id)) continue;
+          seenId.add(m.id);
+        }
+        const sig=(m.uid||'')+'|'+(m.text||'')+'|'+(m.image?'1':'0')+'|'+(m.audio?'1':'0');
+        const dup=out.find(x=>{
+          const xsig=(x.uid||'')+'|'+(x.text||'')+'|'+(x.image?'1':'0')+'|'+(x.audio?'1':'0');
+          if(xsig!==sig) return false;
+          if(m.time&&x.time&&Math.abs(m.time-x.time)>5000) return false;
+          return true;
+        });
+        if(dup) continue;
+        out.unshift(m);
+      }
+      msgs=out;
+      if(csQuery){
+        const q=csQuery.toLowerCase();
+        msgs=msgs.filter(m=>m.system?(m.text||'').toLowerCase().includes(q):((m.text||'').toLowerCase().includes(q)||(m.name||'').toLowerCase().includes(q)));
+      }
+      return msgs;
+    };
+  }catch(e){}
 })();
 </script>
 </body>
