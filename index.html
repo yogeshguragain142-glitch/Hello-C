@@ -4826,6 +4826,112 @@ onAuthStateChanged(auth,user=>{
     }
     return msgs;
   };
+})();(function(){
+  // 1. Google Translate / Browser bar stop
+  try{
+    if(!document.querySelector('meta[name="google"]')){
+      const m=document.createElement('meta');
+      m.name='google';
+      m.content='notranslate';
+      document.head.appendChild(m);
+    }
+    document.documentElement.setAttribute('translate','no');
+    document.documentElement.lang='en';
+    if(document.body) document.body.classList.add('notranslate');
+    const st=document.createElement('style');
+    st.textContent='html,body{overscroll-behavior:none!important;overscroll-behavior-y:none!important;} body{-webkit-touch-callout:none;} input,textarea,[contenteditable="true"]{-webkit-user-select:text!important;user-select:text!important;}';
+    document.head.appendChild(st);
+    document.addEventListener('contextmenu',function(e){
+      const t=e.target;
+      if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'||t.isContentEditable)) return;
+      e.preventDefault();
+    },true);
+  }catch(e){}
+
+  // 2. Notification repeat stop (dedup)
+  try{
+    const seenNotif=new Map();
+    function isDupNotif(title,opts){
+      const body=(opts&&opts.body)||'';
+      const tag=(opts&&opts.tag)||'';
+      const key=(tag||title+'|'+body).slice(0,120);
+      const now=Date.now();
+      const last=seenNotif.get(key)||0;
+      if(now-last<6000) return true;
+      seenNotif.set(key,now);
+      if(seenNotif.size>80) seenNotif.clear();
+      return false;
+    }
+    const OrigNotif=window.Notification;
+    if(OrigNotif){
+      function SafeNotification(title,opts){
+        opts=Object.assign({},opts||{});
+        if(isDupNotif(title,opts)) return;
+        opts.tag=opts.tag||('mc_'+(title||'')+'_'+(opts.body||'')).slice(0,64);
+        opts.renotify=false;
+        if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+          navigator.serviceWorker.ready.then(reg=>{
+            try{reg.showNotification(title,opts);}catch(_){}
+          }).catch(()=>{});
+          return;
+        }
+        return new OrigNotif(title,opts);
+      }
+      SafeNotification.permission=OrigNotif.permission;
+      SafeNotification.requestPermission=OrigNotif.requestPermission?OrigNotif.requestPermission.bind(OrigNotif):function(){return Promise.resolve('denied');};
+      window.Notification=SafeNotification;
+    }
+    if(navigator.serviceWorker){
+      navigator.serviceWorker.ready.then(reg=>{
+        if(reg&&typeof reg.showNotification==='function'&&!reg.__mcPatched){
+          reg.__mcPatched=true;
+          const origShow=reg.showNotification.bind(reg);
+          reg.showNotification=function(title,opts){
+            opts=Object.assign({},opts||{});
+            if(isDupNotif(title,opts)) return Promise.resolve();
+            opts.tag=opts.tag||('mc_'+(title||'')+'_'+(opts.body||'')).slice(0,64);
+            opts.renotify=false;
+            return origShow(title,opts);
+          };
+        }
+      }).catch(()=>{});
+    }
+  }catch(e){}
+
+  // 3. Video Call temporary lock
+  try{
+    function showVideoLockToast(){
+      let t=document.getElementById('mcVidLockToast');
+      if(!t){
+        t=document.createElement('div');
+        t.id='mcVidLockToast';
+        t.style.cssText='position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#202c33;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;z-index:999999;box-shadow:0 4px 14px rgba(0,0,0,.4);border:1px solid #00a884;white-space:nowrap;display:none;';
+        t.textContent='📹 Video call abhi temporary locked hai 🔒';
+        document.body.appendChild(t);
+      }
+      t.style.display='block';
+      clearTimeout(window.__mcVidToastT);
+      window.__mcVidToastT=setTimeout(()=>{t.style.display='none';},2600);
+    }
+    window.showVideoLockToast=showVideoLockToast;
+    ['startVideoCall','initiateVideoCall','videoCall','callVideo','openVideoCall'].forEach(fn=>{
+      if(typeof window[fn]==='function'){
+        window[fn]=function(){ showVideoLockToast(); return false; };
+      }
+    });
+    document.addEventListener('click',function(e){
+      const el=e.target&&e.target.closest?e.target.closest('button,[role="button"]'):null;
+      if(!el) return;
+      const txt=(el.textContent||'').trim();
+      const idc=((el.id||'')+' '+(el.className||'')+' '+(el.getAttribute&&el.getAttribute('title')||'')+' '+(el.getAttribute&&el.getAttribute('aria-label')||'')).toLowerCase();
+      if(txt.length<=30&&(txt.includes('📹')||txt.toLowerCase().includes('video call')||idc.includes('videocall')||idc.includes('video-call')||idc.includes('vidcall'))){
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        showVideoLockToast();
+      }
+    },true);
+  }catch(e){}
 })();
 </script>
 </body>
